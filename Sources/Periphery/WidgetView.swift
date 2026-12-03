@@ -411,15 +411,23 @@ struct EventRow: View {
 
             if let link = event.meeting {
                 Button { MeetingOpener.open(link) } label: {
-                    Image(systemName: "video.fill")
-                        .font(.system(size: 15))
-                        .foregroundStyle(Color.white.opacity(hoveringJoin ? 0.9 : 0.35))
-                        .padding(5)
-                        .contentShape(Rectangle())
+                    HStack(spacing: 7) {
+                        // Native tooltips don't show for this never-active panel, so reveal the
+                        // meeting type inline on hover instead.
+                        if hoveringJoin {
+                            Text("Join \(link.provider.displayName)")
+                                .font(.system(size: 14, weight: .medium))
+                                .transition(.opacity)
+                        }
+                        Image(systemName: "video.fill")
+                            .font(.system(size: 15))
+                    }
+                    .foregroundStyle(Color.white.opacity(hoveringJoin ? 0.9 : 0.35))
+                    .padding(5)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .onHover { joinHover.wrappedValue = $0 }
-                .help("Join · \(link.tooltip)")
+                .onHover { h in withAnimation(.easeOut(duration: 0.15)) { joinHover.wrappedValue = h } }
 
                 Menu {
                     MeetingLinkMenuItems(link: link)

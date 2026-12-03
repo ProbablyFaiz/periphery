@@ -52,5 +52,8 @@ sessions (preferences, decisions, gotchas), write it into this file.
 ## Preferences
 - The widget lives in the top third of Faiz's portrait-mounted Gigabyte M32U, viewed from a
   distance: err toward larger type.
-- Calendar: show 5 days after today. Each meeting with a link gets a Join button, a chevron menu
-  (Copy Link / Open in Browser), and a tooltip naming the provider.
+- Calendar: show 5 days after today. Each meeting with a link gets a Join button and a chevron
+  menu (Copy Link / Open in Browser). Agenda rows reveal "Join <provider>" next to the camera
+  icon on hover.
+- Native tooltips (`.help`) don't appear in this panel, even with
+  `allowsToolTipsWhenApplicationIsInactive`. Show hover info inline in SwiftUI instead.
