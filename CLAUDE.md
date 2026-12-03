@@ -11,7 +11,9 @@ This machine has only the Command Line Tools, not Xcode. Consequences:
 - **No Swift Testing / XCTest.** Tests live in `Tests/CoreChecks/main.swift` as a plain
   executable with a tiny `expect` helper. Run with `make test`. Add new checks to the `tests`
   array at the bottom.
-- The `.app` is assembled by `scripts/build-app.sh` (ad-hoc signed). `make run` / `make install`.
+- The `.app` is assembled by `scripts/build-app.sh`: ad-hoc signed, with a designated
+  requirement pinned to the bundle id so the Location Services grant survives rebuilds. Don't
+  drop the `--requirements` flag. `make run` / `make install`.
 
 ## Architecture
 - `PeripheryCore`: pure Foundation, no UI. `ICSParser` → `CalendarFeed.events(fromICS:...)`
@@ -21,6 +23,11 @@ This machine has only the Command Line Tools, not Xcode. Consequences:
   non-activating NSPanel whose content is an `NSGlassEffectView` hosting SwiftUI) →
   `WidgetView`. `CalendarStore` (@Observable, MainActor) polls feeds and the config file.
   `AgendaModel` derives focus event and day sections from events + now.
+- Weather: `WeatherStore` (location via `LocationProvider`, or fixed coords from config) →
+  Open-Meteo (`WeatherForecast.decode`), falling back to MET Norway (`MetNorway.decode`).
+  Both map into the same `WeatherForecast`. `SolarTimes` computes sunrise/sunset locally.
+  `WeatherSection` uses `ViewThatFits` to drop daily rows when vertical space is short.
+- Logging: `Logger(subsystem: "com.probablyfaiz.periphery", ...)`.
 
 ## Design rules
 Near-black glass, white text at a few opacities (`Theme`), color only for "needs you now"

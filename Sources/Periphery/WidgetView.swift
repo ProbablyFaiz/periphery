@@ -14,6 +14,7 @@ enum Theme {
 
 struct WidgetView: View {
     let store: CalendarStore
+    let weather: WeatherStore
     var openConfig: () -> Void = {}
     // `State` as a stored value rather than `@State`: on the CLT-only toolchain `@State` is a
     // macro whose plugin ships with Xcode. SwiftUI discovers this storage the same way.
@@ -53,7 +54,13 @@ struct WidgetView: View {
                 VStack(alignment: .leading, spacing: 28) {
                     ClockHeader(now: now)
                     focusSection(model: model, now: now)
-                    Spacer(minLength: 0)
+                    if weather.isEnabled {
+                        WeatherSection(weather: weather, now: now)
+                            .padding(.top, 6)
+                            .frame(maxHeight: .infinity, alignment: .top)
+                    } else {
+                        Spacer(minLength: 0)
+                    }
                 }
                 .frame(width: (size.width * 0.47).rounded(), alignment: .leading)
 
@@ -65,6 +72,9 @@ struct WidgetView: View {
             VStack(alignment: .leading, spacing: 22) {
                 ClockHeader(now: now)
                 focusSection(model: model, now: now)
+                if weather.isEnabled {
+                    WeatherSection(weather: weather, now: now).fixedSize(horizontal: false, vertical: true)
+                }
                 AgendaList(model: model, now: now, showsEmpty: store.isConfigured)
             }
         }
@@ -267,7 +277,7 @@ struct AgendaList: View {
 
     var body: some View {
         ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 30) {
                 // A day whose only event is already in the focus card would be an empty header.
                 ForEach(model.days.filter { !($0.containsFocus && $0.timed.isEmpty && $0.allDay.isEmpty) }) { day in
                     DaySection(day: day, now: now, showsEmpty: showsEmpty)
@@ -293,21 +303,21 @@ struct DaySection: View {
     let showsEmpty: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 13) {
             Text(day.label.uppercased())
-                .font(.system(size: 11, weight: .semibold))
-                .tracking(1.3)
+                .font(.system(size: 13.5, weight: .semibold))
+                .tracking(1.4)
                 .foregroundStyle(Theme.tertiary)
 
             if !day.allDay.isEmpty {
                 HStack(spacing: 6) {
                     ForEach(day.allDay) { e in
                         Text(e.title)
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(Theme.secondary)
                             .lineLimit(1)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 5)
                             .background(Capsule().fill(Color.white.opacity(0.06)))
                     }
                 }
@@ -315,7 +325,7 @@ struct DaySection: View {
 
             if day.timed.isEmpty && day.allDay.isEmpty && showsEmpty && !day.containsFocus {
                 Text(day.isToday ? "Nothing else today" : "Free")
-                    .font(.system(size: 14))
+                    .font(.system(size: 17))
                     .foregroundStyle(Theme.tertiary.opacity(0.8))
             }
 
@@ -334,21 +344,21 @@ struct EventRow: View {
 
     var body: some View {
         let live = event.start <= now && event.end > now
-        HStack(alignment: .firstTextBaseline, spacing: 14) {
+        HStack(alignment: .firstTextBaseline, spacing: 16) {
             Text(TimeText.time(event.start))
-                .font(.system(size: 13.5))
+                .font(.system(size: 16.5))
                 .monospacedDigit()
                 .foregroundStyle(live ? Theme.accent.opacity(0.9) : Theme.tertiary)
-                .frame(width: 74, alignment: .trailing)
+                .frame(width: 92, alignment: .trailing)
 
             Text(event.title)
-                .font(.system(size: 15, weight: .medium))
+                .font(.system(size: 19, weight: .medium))
                 .foregroundStyle(Color.white.opacity(event.isDeclined ? 0.28 : event.isTentative ? 0.5 : 0.84))
                 .strikethrough(event.isDeclined, color: .white.opacity(0.3))
                 .lineLimit(1)
 
             Text(TimeText.compactDuration(event.duration))
-                .font(.system(size: 12.5))
+                .font(.system(size: 15))
                 .foregroundStyle(Theme.tertiary.opacity(0.75))
                 .fixedSize()
 
@@ -357,7 +367,7 @@ struct EventRow: View {
             if let link = event.meeting {
                 Button { MeetingOpener.open(link) } label: {
                     Image(systemName: "video.fill")
-                        .font(.system(size: 12))
+                        .font(.system(size: 15))
                         .foregroundStyle(Color.white.opacity(hoveringJoin ? 0.9 : 0.35))
                         .padding(5)
                         .contentShape(Rectangle())

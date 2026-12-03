@@ -192,6 +192,72 @@ enum EventDetailTests {
     }
 }
 
+enum WeatherTests {
+    static func decodesOpenMeteoAndSelectsHours() {
+        // 2026-12-03 00:00 America/Los_Angeles = 1764748800 + offset; use hourly steps from local midnight.
+        let midnight = date("20261203T000000")
+        let t0 = Int(midnight.timeIntervalSince1970)
+        let hours = (0..<48).map { t0 + $0 * 3600 }
+        let json = """
+        {"timezone":"America/Los_Angeles","utc_offset_seconds":-28800,
+         "current":{"time":\(t0 + 15*3600),"temperature_2m":54.2,"apparent_temperature":51.0,"weather_code":2,"is_day":1},
+         "hourly":{"time":\(hours),"temperature_2m":\(hours.indices.map { 45.0 + Double($0 % 24) / 2 }),
+                   "precipitation_probability":[\(hours.indices.map { $0 == 17 ? "60" : "null" }.joined(separator: ","))],
+                   "weather_code":\(hours.map { _ in 3 }),"is_day":\(hours.map { _ in 1 })},
+         "daily":{"time":[\(t0),\(t0 + 86400),\(t0 + 2*86400)],"weather_code":[2,61,0],
+                  "temperature_2m_max":[58,55,60],"temperature_2m_min":[44,47,41],
+                  "precipitation_probability_max":[60,80,0],"sunrise":[null,null,null],"sunset":[null,null,null]}}
+        """
+        let f = try! WeatherForecast.decode(Data(json.utf8))
+        expect(f.current.temperature == 54.2)
+        expect(f.hours.count == 48)
+        expect(f.hours[17].precipitationChance == 60)
+        expect(f.hours[0].precipitationChance == nil)
+
+        let now = date("20261203T152000")
+        let upcoming = f.upcomingHours(from: now)
+        expect(upcoming.first?.time == date("20261203T150000"))   // starts at the current hour
+        expect(upcoming.count == 9)                                 // 15:00–23:00
+
+        let late = f.upcomingHours(from: date("20261203T223000"))
+        expect(late.count == 9)                                     // padded into tomorrow
+
+        expect(f.upcomingDays(from: now, count: 5).count == 2)
+        expect(f.precipitationSoon(from: now)?.time == date("20261203T170000"))
+        expect(WeatherCondition.symbol(0, isDay: false) == "moon.stars")
+    }
+
+    static func computesSunriseSunset() {
+        // Palo Alto, Dec 3 2026: sunrise ≈ 7:05 AM, sunset ≈ 4:51 PM PST (NOAA).
+        let sun = SolarTimes.day(containing: date("20261203T120000"), latitude: 37.4419, longitude: -122.1430, timeZone: la)!
+        expect(abs(sun.sunrise.timeIntervalSince(date("20261203T070500"))) < 4 * 60)
+        expect(abs(sun.sunset.timeIntervalSince(date("20261203T165100"))) < 4 * 60)
+        // Midsummer above the Arctic Circle: no sunset.
+        expect(SolarTimes.day(containing: date("20260621T120000"), latitude: 78.2, longitude: 15.6, timeZone: la) == nil)
+    }
+
+    static func decodesMetNorway() {
+        let json = """
+        {"properties":{"timeseries":[
+          {"time":"2026-12-03T23:00:00Z","data":{"instant":{"details":{"air_temperature":10.0}},
+            "next_1_hours":{"summary":{"symbol_code":"lightrainshowers_day"},"details":{"precipitation_amount":0.6}}}},
+          {"time":"2026-12-04T00:00:00Z","data":{"instant":{"details":{"air_temperature":9.0}},
+            "next_1_hours":{"summary":{"symbol_code":"clearsky_night"},"details":{"precipitation_amount":0.0}}}},
+          {"time":"2026-12-04T06:00:00Z","data":{"instant":{"details":{"air_temperature":5.0}},
+            "next_6_hours":{"summary":{"symbol_code":"cloudy"},"details":{"precipitation_amount":0.0}}}}
+        ]}}
+        """
+        let f = try! MetNorway.decode(Data(json.utf8), fahrenheit: true, timeZone: la)
+        expect(f.current.temperature == 50)              // 10 °C
+        expect(f.current.code == 80)                     // rain showers
+        expect(f.hours[1].isDay == false)
+        expect(f.hours[0].precipitationLikely)
+        expect(f.hours[2].code == 3)                     // falls back to next_6_hours
+        expect(f.days.count == 1)                        // Dec 3 local (3 pm, 4 pm, 10 pm)
+        expect(f.days.first?.low == 41)
+    }
+}
+
 // MARK: - Minimal harness (Swift Testing needs full Xcode; this runs with just the CLT)
 
 nonisolated(unsafe) var failures = 0
@@ -205,6 +271,9 @@ func expect(_ condition: @autoclosure () -> Bool, file: StaticString = #fileID, 
 }
 
 let tests: [(String, () -> Void)] = [
+    ("WeatherTests.decodesOpenMeteoAndSelectsHours", WeatherTests.decodesOpenMeteoAndSelectsHours),
+    ("WeatherTests.decodesMetNorway", WeatherTests.decodesMetNorway),
+    ("WeatherTests.computesSunriseSunset", WeatherTests.computesSunriseSunset),
     ("ParserTests.unfoldsLinesAndParsesParams", ParserTests.unfoldsLinesAndParsesParams),
     ("ParserTests.unescapesText", ParserTests.unescapesText),
     ("ParserTests.parsesDurations", ParserTests.parsesDurations),

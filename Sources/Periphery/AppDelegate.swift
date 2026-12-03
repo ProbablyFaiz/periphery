@@ -11,14 +11,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     private let store = CalendarStore()
+    private lazy var weather = WeatherStore(config: { [weak self] in self?.store.config.weather })
     private var panel: WidgetPanel!
     private var statusItem: NSStatusItem!
     private let defaults = UserDefaults.standard
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         store.start()
+        weather.start()
 
-        panel = WidgetPanel(rootView: WidgetView(store: store, openConfig: { [weak self] in self?.openConfig() }))
+        panel = WidgetPanel(rootView: WidgetView(store: store, weather: weather, openConfig: { [weak self] in self?.openConfig() }))
         panel.delegate = self
         panel.apply(alwaysOnTop: defaults.bool(forKey: Keys.alwaysOnTop), locked: defaults.bool(forKey: Keys.locked))
         PanelPlacement.restore(panel, preferredDisplay: store.config.display)
@@ -52,6 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     @objc private func systemDidWake() {
         Task { await store.refresh() }
+        Task { await weather.refresh() }
     }
 
     // MARK: Menu bar
@@ -110,7 +113,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if hide { panel.orderOut(nil) } else { panel.orderFrontRegardless() }
     }
 
-    @objc private func refreshNow() { Task { await store.refresh() } }
+    @objc private func refreshNow() {
+        Task { await store.refresh() }
+        Task { await weather.refresh() }
+    }
 
     @objc private func toggleAlwaysOnTop() {
         defaults.set(!defaults.bool(forKey: Keys.alwaysOnTop), forKey: Keys.alwaysOnTop)

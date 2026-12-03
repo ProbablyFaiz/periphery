@@ -12,5 +12,9 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/Periphery" "$APP/Contents/MacOS/Periphery"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
-codesign --force --sign - "$APP" >/dev/null
+# Ad-hoc signature, but with a designated requirement pinned to the bundle id so macOS privacy
+# grants (Location Services) survive rebuilds instead of re-prompting every time.
+codesign --force --sign - \
+  --requirements '=designated => identifier "com.probablyfaiz.periphery"' \
+  "$APP" >/dev/null
 echo "$APP"

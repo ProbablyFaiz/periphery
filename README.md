@@ -1,8 +1,10 @@
 # Periphery
 
-An ambient, glanceable calendar widget for macOS, built to live in your peripheral vision:
-a dark Liquid Glass panel pinned to a corner of a display. It shows the meeting you're in (or
-the next one) with a one-click **Join** button, plus a quiet agenda for the next few days.
+An ambient, glanceable calendar and weather widget for macOS, built to live in your peripheral
+vision: a dark Liquid Glass panel pinned to a corner of a display. It shows the meeting you're in
+(or the next one) with a one-click **Join** button, a quiet agenda for the next few days, and
+local weather: current conditions, an hourly curve for the rest of the day with sunrise/sunset,
+and a few days at a glance.
 
 Design rules: near-black glass, no animation, no artwork, and color only for things that need
 you right now (a live or imminent meeting).
@@ -40,6 +42,15 @@ seconds, with no restart needed.
 | `showDeclined` | Show events you've declined (struck through). |
 | `selfEmails` | Optional. Your address(es), for declined detection. Usually inferred from Google's feed. |
 | `refreshMinutes` | Feed polling interval. Also refreshes on wake. |
+| `weather` | Optional. `{"enabled": true, "units": "fahrenheit"}`. Add `latitude`, `longitude` (and `name`) to pin a location instead of using Location Services. |
+
+### Weather
+
+Weather uses Location Services (approximate location, prompted on first launch) and two free,
+keyless providers: [Open-Meteo](https://open-meteo.com) first, with
+[MET Norway](https://api.met.no) as an automatic fallback (Open-Meteo's IPv4 endpoint is
+unreachable from some networks). Sunrise/sunset are computed on-device. Units follow the
+system's measurement setting unless `weather.units` is set.
 
 The secret iCal URL grants read access to your calendar, so keep it out of the repo. It only
 ever lives in the config file. The last good copy of each feed is cached in
@@ -63,7 +74,7 @@ make demo   # launch against a generated sample calendar, without touching your 
 ```
 
 ```
-Sources/PeripheryCore/   Foundation-only logic: ICS parser, RRULE expansion, meeting-link detection
+Sources/PeripheryCore/   Foundation-only logic: ICS parser, RRULE expansion, meeting links, weather decoding, solar times
 Sources/Periphery/       App: NSPanel + NSGlassEffectView host, SwiftUI views, config, feed fetching
 Tests/CoreChecks/        Test runner for PeripheryCore (a plain executable, see CLAUDE.md for why)
 scripts/                 build-app.sh (bundles + ad-hoc signs), demo-feed.py
@@ -71,6 +82,5 @@ scripts/                 build-app.sh (bundles + ad-hoc signs), demo-feed.py
 
 ## Ideas
 
-- Weather band with a minimal precipitation/temperature visualization (Open-Meteo, no API key)
 - Claude Code session status via hooks
 - Multiple widget modules / layouts

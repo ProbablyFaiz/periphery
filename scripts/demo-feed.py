@@ -46,5 +46,6 @@ ics = "BEGIN:VCALENDAR\nVERSION:2.0\nX-WR-CALNAME:Demo\n" + "".join(events) + al
 (out / "config.json").write_text(json.dumps({
     "calendars": [{"name": "Demo", "url": (out / "demo.ics").as_uri()}],
     "display": "Gigabyte M32U", "daysAhead": 3,
+    "weather": {"latitude": 37.7749, "longitude": -122.4194, "name": "San Francisco"},
 }, indent=2))
 print(out / "config.json")

@@ -27,6 +27,7 @@ struct PeripheryConfig: Codable, Sendable {
     /// calendar feed usually reveals this automatically.
     var selfEmails: [String]?
     var refreshMinutes: Int?
+    var weather: WeatherConfig?
 
     var validSources: [CalendarSource] { calendars.filter { $0.resolvedURL != nil } }
 }

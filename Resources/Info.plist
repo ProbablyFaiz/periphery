@@ -20,6 +20,10 @@
     <string>26.0</string>
     <key>LSUIElement</key>
     <true/>
+    <key>NSLocationUsageDescription</key>
+    <string>Periphery uses your approximate location to show local weather.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Periphery uses your approximate location to show local weather.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>
