@@ -44,3 +44,13 @@ Never commit calendar URLs. Real config lives at `~/.config/periphery/config.jso
 ## Commits
 Commits are authored by Faiz only. Never add a `Co-Authored-By: Claude …` trailer (or any
 other AI attribution) to commit messages or PR descriptions.
+
+## Remembering things
+Don't use Claude's memory system for this project. When something should be remembered across
+sessions (preferences, decisions, gotchas), write it into this file.
+
+## Preferences
+- The widget lives in the top third of Faiz's portrait-mounted Gigabyte M32U, viewed from a
+  distance: err toward larger type.
+- Calendar: show 5 days after today. Each meeting with a link gets a Join button, a chevron menu
+  (Copy Link / Open in Browser), and a tooltip naming the provider.

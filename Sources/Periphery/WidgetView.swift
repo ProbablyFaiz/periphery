@@ -256,6 +256,11 @@ struct JoinButton: View {
     let prominent: Bool
 
     var body: some View {
+        HStack(spacing: 6) { buttons }
+    }
+
+    @ViewBuilder
+    private var buttons: some View {
         Button { MeetingOpener.open(link) } label: {
             Label("Join \(link.provider.displayName)", systemImage: "video.fill")
                 .font(.system(size: 14, weight: .semibold))
@@ -264,7 +269,47 @@ struct JoinButton: View {
         }
         .buttonStyle(.glass(prominent ? .regular.tint(Theme.accent.opacity(0.45)).interactive() : .regular.interactive()))
         .controlSize(.large)
-        .help(link.url.absoluteString)
+        .help(link.tooltip)
+
+        Menu {
+            MeetingLinkMenuItems(link: link)
+        } label: {
+            Image(systemName: "chevron.down")
+                .font(.system(size: 12, weight: .semibold))
+                .frame(height: 22)
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(.glass(.regular.interactive()))
+        .controlSize(.large)
+        .fixedSize()
+        .help("More options")
+    }
+}
+
+/// Shared items for the Join chevron menu and the agenda rows' context menus.
+struct MeetingLinkMenuItems: View {
+    let link: MeetingLink
+
+    var body: some View {
+        Button("Copy Link", systemImage: "doc.on.doc") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(link.url.absoluteString, forType: .string)
+        }
+        Button("Open in Browser", systemImage: "safari") {
+            NSWorkspace.shared.open(link.url)
+        }
+        Divider()
+        Text(link.tooltip)
+    }
+}
+
+extension MeetingLink {
+    /// e.g. "Zoom meeting · acme.zoom.us/j/123456789"
+    var tooltip: String {
+        let host = url.host ?? ""
+        let path = url.path.count > 1 ? url.path : ""
+        return "\(provider.displayName) meeting · \(host)\(path)"
     }
 }
 
@@ -374,7 +419,21 @@ struct EventRow: View {
                 }
                 .buttonStyle(.plain)
                 .onHover { joinHover.wrappedValue = $0 }
-                .help("Join \(link.provider.displayName)")
+                .help("Join · \(link.tooltip)")
+
+                Menu {
+                    MeetingLinkMenuItems(link: link)
+                } label: {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 10, weight: .semibold))
+                }
+                .menuStyle(.button)
+                .menuIndicator(.hidden)
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.white.opacity(0.3))
+                .fixedSize()
+                .padding(.leading, -8)
+                .help("More options")
             }
         }
     }

@@ -22,6 +22,8 @@ final class WidgetPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
         appearance = NSAppearance(named: .darkAqua)
         minSize = NSSize(width: 520, height: 300)
+        // The panel's app is never frontmost, and macOS suppresses tooltips for inactive apps by default.
+        allowsToolTipsWhenApplicationIsInactive = true
 
         let glass = NSGlassEffectView()
         glass.style = .regular
