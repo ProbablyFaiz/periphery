@@ -40,3 +40,7 @@ vision.
 screen region rather than `-l <id>`, because window-only captures render glass without its backdrop.
 
 Never commit calendar URLs. Real config lives at `~/.config/periphery/config.json`.
+
+## Commits
+Commits are authored by Faiz only. Never add a `Co-Authored-By: Claude …` trailer (or any
+other AI attribution) to commit messages or PR descriptions.

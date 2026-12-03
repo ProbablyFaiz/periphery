@@ -13,7 +13,7 @@ final class CalendarStore {
     private(set) var configError: String?
 
     var isConfigured: Bool { !config.validSources.isEmpty }
-    var daysAhead: Int { min(max(config.daysAhead ?? 3, 0), 14) }
+    var daysAhead: Int { min(max(config.daysAhead ?? 5, 0), 14) }
 
     @ObservationIgnored private var loops: [Task<Void, Never>] = []
     @ObservationIgnored private var configMTime: Date?
@@ -70,7 +70,8 @@ final class CalendarStore {
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
         let window = DateInterval(start: today, end: cal.date(byAdding: .day, value: daysAhead + 1, to: today)!)
-        let me = Set(config.selfEmails ?? [])
+        // You are anyone whose calendar you've subscribed to, plus anything listed explicitly.
+        let me = Set((config.selfEmails ?? []).map { $0.lowercased() } + sources.compactMap(\.ownerEmail))
 
         var collected: [CalendarEvent] = []
         var newProblems: [String] = []

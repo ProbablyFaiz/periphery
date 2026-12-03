@@ -14,6 +14,16 @@ struct CalendarSource: Codable, Hashable, Sendable {
     }
 
     var displayName: String { name ?? resolvedURL?.host ?? "Calendar" }
+
+    /// Google feed URLs embed the calendar id, which for a user's own calendar is their email
+    /// (`/calendar/ical/<email>/private-…/basic.ics`). Used to recognise "you" in attendee lists.
+    var ownerEmail: String? {
+        guard let url = resolvedURL, url.host?.hasSuffix("google.com") == true else { return nil }
+        let parts = url.pathComponents
+        guard let i = parts.firstIndex(of: "ical"), i + 1 < parts.count else { return nil }
+        let id = parts[i + 1].removingPercentEncoding ?? parts[i + 1]
+        return id.contains("@") && !id.hasSuffix("calendar.google.com") ? id.lowercased() : nil
+    }
 }
 
 /// Lives at ~/.config/periphery/config.json (outside the repo — calendar URLs are secrets).
@@ -54,7 +64,7 @@ enum ConfigStore {
         }
       ],
       "display": "Gigabyte M32U",
-      "daysAhead": 3,
+      "daysAhead": 5,
       "showDeclined": false,
       "refreshMinutes": 5
     }

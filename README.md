@@ -28,7 +28,7 @@ seconds, with no restart needed.
     { "name": "Work", "url": "https://calendar.google.com/calendar/ical/.../basic.ics" }
   ],
   "display": "Gigabyte M32U",
-  "daysAhead": 3,
+  "daysAhead": 5,
   "showDeclined": false,
   "refreshMinutes": 5
 }
