@@ -15,6 +15,7 @@ enum Theme {
 struct WidgetView: View {
     let store: CalendarStore
     let weather: WeatherStore
+    let stats: SystemStatsStore
     var openConfig: () -> Void = {}
     // `State` as a stored value rather than `@State`: on the CLT-only toolchain `@State` is a
     // macro whose plugin ships with Xcode. SwiftUI discovers this storage the same way.
@@ -52,7 +53,11 @@ struct WidgetView: View {
         if size.width >= 860 {
             HStack(alignment: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 28) {
-                    ClockHeader(now: now)
+                    HStack(alignment: .center) {
+                        ClockHeader(now: now)
+                        Spacer(minLength: 20)
+                        SystemStatsView(stats: stats)
+                    }
                     focusSection(model: model, now: now)
                     if weather.isEnabled {
                         WeatherSection(weather: weather, now: now)
@@ -70,7 +75,11 @@ struct WidgetView: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 22) {
-                ClockHeader(now: now)
+                HStack(alignment: .center) {
+                    ClockHeader(now: now)
+                    Spacer(minLength: 20)
+                    SystemStatsView(stats: stats)
+                }
                 focusSection(model: model, now: now)
                 if weather.isEnabled {
                     WeatherSection(weather: weather, now: now).fixedSize(horizontal: false, vertical: true)

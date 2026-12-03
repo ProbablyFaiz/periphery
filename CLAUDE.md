@@ -27,6 +27,12 @@ This machine has only the Command Line Tools, not Xcode. Consequences:
   Open-Meteo (`WeatherForecast.decode`), falling back to MET Norway (`MetNorway.decode`).
   Both map into the same `WeatherForecast`. `SolarTimes` computes sunrise/sunset locally.
   `WeatherSection` uses `ViewThatFits` to drop daily rows when vertical space is short.
+- System stats: `SystemStatsStore` polls every 2 s. Battery comes from the `AppleSmartBattery`
+  IORegistry entry (`PowerTelemetryData.SystemPowerIn` = watts drawn from the charger,
+  `AdapterDetails.Watts` = adapter rating). Network throughput is the 64-bit counters from
+  `sysctl(NET_RT_IFLIST2)` summed over `en*` interfaces (tunnels excluded to avoid double
+  counting). `NWPathMonitor` gives the primary Wi-Fi/Ethernet link, and CoreWLAN gives the SSID,
+  which needs the Location Services grant the weather already has.
 - Logging: `Logger(subsystem: "com.probablyfaiz.periphery", ...)`.
 
 ## Design rules

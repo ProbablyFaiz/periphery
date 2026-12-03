@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     private let store = CalendarStore()
+    private let stats = SystemStatsStore()
     private lazy var weather = WeatherStore(config: { [weak self] in self?.store.config.weather })
     private var panel: WidgetPanel!
     private var statusItem: NSStatusItem!
@@ -19,8 +20,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     func applicationDidFinishLaunching(_ notification: Notification) {
         store.start()
         weather.start()
+        stats.start()
 
-        panel = WidgetPanel(rootView: WidgetView(store: store, weather: weather, openConfig: { [weak self] in self?.openConfig() }))
+        panel = WidgetPanel(rootView: WidgetView(store: store, weather: weather, stats: stats, openConfig: { [weak self] in self?.openConfig() }))
         panel.delegate = self
         panel.apply(alwaysOnTop: defaults.bool(forKey: Keys.alwaysOnTop), locked: defaults.bool(forKey: Keys.locked))
         PanelPlacement.restore(panel, preferredDisplay: store.config.display)

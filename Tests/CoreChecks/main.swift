@@ -258,6 +258,18 @@ enum WeatherTests {
     }
 }
 
+enum UnitTests {
+    static func formatsBitRates() {
+        expect(Units.bitRate(bytesPerSecond: 0) == "0 Kb/s")
+        expect(Units.bitRate(bytesPerSecond: 105_000) == "840 Kb/s")
+        expect(Units.bitRate(bytesPerSecond: 1_550_000) == "12.4 Mb/s")
+        expect(Units.bitRate(bytesPerSecond: 39_000_000) == "312 Mb/s")
+        expect(Units.bitRate(bytesPerSecond: 155_000_000) == "1.24 Gb/s")
+        expect(Units.rate(previous: 1_000, current: 3_000, seconds: 2) == 1_000)
+        expect(Units.rate(previous: 5_000, current: 10, seconds: 2) == 0)   // counter reset
+    }
+}
+
 // MARK: - Minimal harness (Swift Testing needs full Xcode; this runs with just the CLT)
 
 nonisolated(unsafe) var failures = 0
@@ -271,6 +283,7 @@ func expect(_ condition: @autoclosure () -> Bool, file: StaticString = #fileID, 
 }
 
 let tests: [(String, () -> Void)] = [
+    ("UnitTests.formatsBitRates", UnitTests.formatsBitRates),
     ("WeatherTests.decodesOpenMeteoAndSelectsHours", WeatherTests.decodesOpenMeteoAndSelectsHours),
     ("WeatherTests.decodesMetNorway", WeatherTests.decodesMetNorway),
     ("WeatherTests.computesSunriseSunset", WeatherTests.computesSunriseSunset),
