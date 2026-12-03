@@ -72,13 +72,13 @@ struct NetworkReadout: View {
     let network: NetworkStatus
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 5) {
             rateRow(symbol: "arrow.up", bytesPerSecond: network.uploadBytesPerSecond)
             rateRow(symbol: "arrow.down", bytesPerSecond: network.downloadBytesPerSecond)
             HStack(spacing: 7) {
                 Image(systemName: mediumSymbol)
-                    .font(.system(size: 12.5, weight: .medium))
-                    .frame(width: 18)
+                    .font(.system(size: 12, weight: .medium))
+                    .frame(width: 16)
                 Text(mediumLabel)
                     .lineLimit(1)
             }
@@ -92,13 +92,13 @@ struct NetworkReadout: View {
     private func rateRow(symbol: String, bytesPerSecond: Double) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 7) {
             Image(systemName: symbol)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(Theme.tertiary)
-                .frame(width: 18)
-            Text(Units.bitRate(bytesPerSecond: bytesPerSecond))
-                .font(.system(size: 22, weight: .light))
+                .frame(width: 16)
+            Text(Units.byteRate(bytesPerSecond: bytesPerSecond))
+                .font(.system(size: 16, weight: .regular))
                 .monospacedDigit()
-                .foregroundStyle(Theme.primary)
+                .foregroundStyle(Theme.secondary)
                 .contentTransition(.identity)
         }
     }

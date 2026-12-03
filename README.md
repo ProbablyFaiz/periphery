@@ -5,7 +5,7 @@ vision: a dark Liquid Glass panel pinned to a corner of a display. It shows the 
 (or the next one) with a one-click **Join** button, a quiet agenda for the next few days, and
 local weather: current conditions, an hourly curve for the rest of the day with sunrise/sunset,
 and a few days at a glance. Opposite the clock: a battery dial (charge level, plus charger draw
-in watts when plugged in) and live upload/download bandwidth with the active network adapter.
+in watts when plugged in) and upload/download throughput (bytes/s) with the active network adapter.
 
 Design rules: near-black glass, no animation, no artwork, and color only for things that need
 you right now (a live or imminent meeting).

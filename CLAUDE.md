@@ -61,5 +61,7 @@ sessions (preferences, decisions, gotchas), write it into this file.
 - Calendar: show 5 days after today. Each meeting with a link gets a Join button and a chevron
   menu (Copy Link / Open in Browser). Agenda rows reveal "Join <provider>" next to the camera
   icon on hover.
+- Bandwidth readout must stay calm: smoothed, redrawn at most every 6 s, and only for
+  meaningful changes (`Units.isMeaningfulChange`). Small type, grey (`Theme.secondary`), in bytes/s (KB/s, MB/s), not bits.
 - Native tooltips (`.help`) don't appear in this panel, even with
   `allowsToolTipsWhenApplicationIsInactive`. Show hover info inline in SwiftUI instead.

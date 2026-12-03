@@ -259,14 +259,18 @@ enum WeatherTests {
 }
 
 enum UnitTests {
-    static func formatsBitRates() {
-        expect(Units.bitRate(bytesPerSecond: 0) == "0 Kb/s")
-        expect(Units.bitRate(bytesPerSecond: 105_000) == "840 Kb/s")
-        expect(Units.bitRate(bytesPerSecond: 1_550_000) == "12.4 Mb/s")
-        expect(Units.bitRate(bytesPerSecond: 39_000_000) == "312 Mb/s")
-        expect(Units.bitRate(bytesPerSecond: 155_000_000) == "1.24 Gb/s")
+    static func formatsByteRates() {
+        expect(Units.byteRate(bytesPerSecond: 0) == "0 KB/s")
+        expect(Units.byteRate(bytesPerSecond: 84_400) == "84 KB/s")
+        expect(Units.byteRate(bytesPerSecond: 1_550_000) == "1.6 MB/s")
+        expect(Units.byteRate(bytesPerSecond: 39_000_000) == "39 MB/s")
+        expect(Units.byteRate(bytesPerSecond: 1_240_000_000) == "1.24 GB/s")
         expect(Units.rate(previous: 1_000, current: 3_000, seconds: 2) == 1_000)
         expect(Units.rate(previous: 5_000, current: 10, seconds: 2) == 0)   // counter reset
+        expect(!Units.isMeaningfulChange(from: 10_000, to: 40_000))          // idle noise, below floor
+        expect(!Units.isMeaningfulChange(from: 5_000_000, to: 5_600_000))    // 12% wobble
+        expect(Units.isMeaningfulChange(from: 5_000_000, to: 9_000_000))     // real jump
+        expect(Units.isMeaningfulChange(from: 2_000_000, to: 5_000))         // transfer finished
     }
 }
 
@@ -283,7 +287,7 @@ func expect(_ condition: @autoclosure () -> Bool, file: StaticString = #fileID, 
 }
 
 let tests: [(String, () -> Void)] = [
-    ("UnitTests.formatsBitRates", UnitTests.formatsBitRates),
+    ("UnitTests.formatsByteRates", UnitTests.formatsByteRates),
     ("WeatherTests.decodesOpenMeteoAndSelectsHours", WeatherTests.decodesOpenMeteoAndSelectsHours),
     ("WeatherTests.decodesMetNorway", WeatherTests.decodesMetNorway),
     ("WeatherTests.computesSunriseSunset", WeatherTests.computesSunriseSunset),

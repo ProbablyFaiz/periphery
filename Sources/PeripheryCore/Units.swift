@@ -1,16 +1,25 @@
 import Foundation
 
 public enum Units {
-    /// Bandwidth in bits per second, e.g. "840 Kb/s", "12.4 Mb/s", "312 Mb/s", "1.24 Gb/s".
-    public static func bitRate(bytesPerSecond: Double) -> String {
-        let bps = max(0, bytesPerSecond * 8)
-        switch bps {
-        case ..<1_000: return "0 Kb/s"
-        case ..<1_000_000: return "\(Int((bps / 1_000).rounded())) Kb/s"
-        case ..<100_000_000: return String(format: "%.1f Mb/s", bps / 1_000_000)
-        case ..<1_000_000_000: return "\(Int((bps / 1_000_000).rounded())) Mb/s"
-        default: return String(format: "%.2f Gb/s", bps / 1_000_000_000)
+    /// Throughput in bytes per second (decimal units, like Activity Monitor), e.g. "0 KB/s",
+    /// "84 KB/s", "1.6 MB/s", "39 MB/s", "1.24 GB/s".
+    public static func byteRate(bytesPerSecond: Double) -> String {
+        let b = max(0, bytesPerSecond)
+        switch b {
+        case ..<1_000: return "0 KB/s"
+        case ..<1_000_000: return "\(Int((b / 1_000).rounded())) KB/s"
+        case ..<10_000_000: return String(format: "%.1f MB/s", b / 1_000_000)
+        case ..<1_000_000_000: return "\(Int((b / 1_000_000).rounded())) MB/s"
+        default: return String(format: "%.2f GB/s", b / 1_000_000_000)
         }
+    }
+
+    /// Whether a bandwidth reading has moved enough to be worth redrawing: at least 30%, and
+    /// at least `noiseFloor` bytes/s (default 50 KB/s) in absolute terms, so idle
+    /// background chatter never changes the display.
+    public static func isMeaningfulChange(from shown: Double, to new: Double, noiseFloor: Double = 50_000) -> Bool {
+        let delta = abs(new - shown)
+        return delta >= noiseFloor && delta >= 0.3 * max(shown, new)
     }
 
     /// Per-second rate between two counter readings, tolerating counter resets.

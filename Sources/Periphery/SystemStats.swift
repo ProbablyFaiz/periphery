@@ -37,6 +37,9 @@ final class SystemStatsStore {
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private let pathMonitor = NWPathMonitor()
     @ObservationIgnored private var lastCounters: (date: Date, rx: UInt64, tx: UInt64)?
+    @ObservationIgnored private var smoothedDown: Double = 0
+    @ObservationIgnored private var smoothedUp: Double = 0
+    @ObservationIgnored private var lastPublished = Date.distantPast
 
     func start() {
         pathMonitor.pathUpdateHandler = { [weak self] path in
@@ -79,9 +82,22 @@ final class SystemStatsStore {
         let dt = now.timeIntervalSince(last.date)
         let down = Units.rate(previous: last.rx, current: rx, seconds: dt)
         let up = Units.rate(previous: last.tx, current: tx, seconds: dt)
-        // Light smoothing so the numbers don't flicker in peripheral vision.
-        network.downloadBytesPerSecond = 0.5 * network.downloadBytesPerSecond + 0.5 * down
-        network.uploadBytesPerSecond = 0.5 * network.uploadBytesPerSecond + 0.5 * up
+        // Smooth over ~10 s of 2 s samples, then only change what's on screen at most every
+        // 6 s, and only when the change is meaningful, so the readout stays still.
+        smoothedDown = 0.3 * down + 0.7 * smoothedDown
+        smoothedUp = 0.3 * up + 0.7 * smoothedUp
+        if now.timeIntervalSince(lastPublished) >= 6 {
+            var changed = false
+            if Units.isMeaningfulChange(from: network.downloadBytesPerSecond, to: smoothedDown) {
+                network.downloadBytesPerSecond = smoothedDown
+                changed = true
+            }
+            if Units.isMeaningfulChange(from: network.uploadBytesPerSecond, to: smoothedUp) {
+                network.uploadBytesPerSecond = smoothedUp
+                changed = true
+            }
+            if changed { lastPublished = now }
+        }
         if network.medium == .wifi, network.wifiNetwork == nil {
             network.wifiNetwork = CWWiFiClient.shared().interface()?.ssid()
         }
