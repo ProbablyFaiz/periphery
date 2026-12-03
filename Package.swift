@@ -12,7 +12,7 @@ let package = Package(
         .target(name: "PeripheryCore"),
         // The AppKit/SwiftUI widget app.
         .executableTarget(name: "Periphery", dependencies: ["PeripheryCore"]),
-        // Tests for PeripheryCore, as a plain executable (`make test`) so they run without Xcode.
+        // Tests for PeripheryCore, as a plain executable (`just test`) so they run without Xcode.
         .executableTarget(name: "CoreChecks", dependencies: ["PeripheryCore"], path: "Tests/CoreChecks"),
     ]
 )

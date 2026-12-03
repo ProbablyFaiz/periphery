@@ -9,11 +9,11 @@ This machine has only the Command Line Tools, not Xcode. Consequences:
   `hover.wrappedValue`. Other macro-based APIs (`@Entry`, `#Preview`, `@Previewable`) are also
   unavailable. `@Observable` works (ObservationMacros is in the CLT).
 - **No Swift Testing / XCTest.** Tests live in `Tests/CoreChecks/main.swift` as a plain
-  executable with a tiny `expect` helper. Run with `make test`. Add new checks to the `tests`
+  executable with a tiny `expect` helper. Run with `just test`. Add new checks to the `tests`
   array at the bottom.
 - The `.app` is assembled by `scripts/build-app.sh`: ad-hoc signed, with a designated
   requirement pinned to the bundle id so the Location Services grant survives rebuilds. Don't
-  drop the `--requirements` flag. `make run` / `make install`.
+  drop the `--requirements` flag. `just run` / `just install`.
 
 ## Architecture
 - `PeripheryCore`: pure Foundation, no UI. `ICSParser` → `CalendarFeed.events(fromICS:...)`
@@ -35,7 +35,7 @@ Near-black glass, white text at a few opacities (`Theme`), color only for "needs
 vision.
 
 ## Verifying UI changes
-`make demo` launches against a generated calendar. To screenshot: find the window id with
+`just demo` launches against a generated calendar. To screenshot: find the window id with
 `CGWindowListCopyWindowInfo` (owner "Periphery"), then `screencapture -x -R x,y,w,h`. Use the
 screen region rather than `-l <id>`, because window-only captures render glass without its backdrop.
 

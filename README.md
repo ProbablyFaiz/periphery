@@ -14,7 +14,7 @@ you right now (a live or imminent meeting).
 Requires macOS 26+ and the Xcode Command Line Tools (full Xcode is **not** needed).
 
 ```sh
-make install     # builds Periphery.app, copies it to ~/Applications, launches it
+just install     # builds Periphery.app, copies it to ~/Applications, launches it
 ```
 
 On first launch, Periphery creates `~/.config/periphery/config.json` (mode 0600). Add your
@@ -68,9 +68,9 @@ ever lives in the config file. The last good copy of each feed is cached in
 ## Development
 
 ```sh
-make test   # PeripheryCore checks (iCal parsing, recurrence, DST, meeting links)
-make run    # build + launch from build/
-make demo   # launch against a generated sample calendar, without touching your config
+just test   # PeripheryCore checks (iCal parsing, recurrence, DST, meeting links)
+just run    # build + launch from build/
+just demo   # launch against a generated sample calendar, without touching your config
 ```
 
 ```
