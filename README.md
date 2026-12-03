@@ -1,0 +1,76 @@
+# Periphery
+
+An ambient, glanceable calendar widget for macOS, built to live in your peripheral vision:
+a dark Liquid Glass panel pinned to a corner of a display. It shows the meeting you're in (or
+the next one) with a one-click **Join** button, plus a quiet agenda for the next few days.
+
+Design rules: near-black glass, no animation, no artwork, and color only for things that need
+you right now (a live or imminent meeting).
+
+## Setup
+
+Requires macOS 26+ and the Xcode Command Line Tools (full Xcode is **not** needed).
+
+```sh
+make install     # builds Periphery.app, copies it to ~/Applications, launches it
+```
+
+On first launch, Periphery creates `~/.config/periphery/config.json` (mode 0600). Add your
+calendar's private feed URL. In Google Calendar: **Settings → your calendar → Integrate
+calendar → Secret address in iCal format**. Changes to the config apply within a couple of
+seconds, with no restart needed.
+
+```json
+{
+  "calendars": [
+    { "name": "Work", "url": "https://calendar.google.com/calendar/ical/.../basic.ics" }
+  ],
+  "display": "Gigabyte M32U",
+  "daysAhead": 3,
+  "showDeclined": false,
+  "refreshMinutes": 5
+}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `calendars` | One or more iCal feeds (`https://`, `webcal://`, or `file://`). Duplicate invites across feeds are merged. |
+| `display` | Display name used for the default position (top third of that screen). |
+| `daysAhead` | Days after today to show (0–14). |
+| `showDeclined` | Show events you've declined (struck through). |
+| `selfEmails` | Optional. Your address(es), for declined detection. Usually inferred from Google's feed. |
+| `refreshMinutes` | Feed polling interval. Also refreshes on wake. |
+
+The secret iCal URL grants read access to your calendar, so keep it out of the repo. It only
+ever lives in the config file. The last good copy of each feed is cached in
+`~/Library/Caches/Periphery` so the widget still works offline.
+
+## Using it
+
+- **Move:** drag anywhere on the background. **Resize:** drag an edge. Position is remembered
+  per display, so unplugging and replugging a monitor puts the widget back.
+- **Menu bar icon:** show/hide, refresh, Always on Top, Lock Position, Move to Display, Reset
+  Position, Open Config, Launch at Login.
+- Hovering the widget reveals refresh/config buttons and the last sync time.
+- Zoom links open the Zoom app directly when it's installed; others open in the browser.
+
+## Development
+
+```sh
+make test   # PeripheryCore checks (iCal parsing, recurrence, DST, meeting links)
+make run    # build + launch from build/
+make demo   # launch against a generated sample calendar, without touching your config
+```
+
+```
+Sources/PeripheryCore/   Foundation-only logic: ICS parser, RRULE expansion, meeting-link detection
+Sources/Periphery/       App: NSPanel + NSGlassEffectView host, SwiftUI views, config, feed fetching
+Tests/CoreChecks/        Test runner for PeripheryCore (a plain executable, see CLAUDE.md for why)
+scripts/                 build-app.sh (bundles + ad-hoc signs), demo-feed.py
+```
+
+## Ideas
+
+- Weather band with a minimal precipitation/temperature visualization (Open-Meteo, no API key)
+- Claude Code session status via hooks
+- Multiple widget modules / layouts

@@ -1,0 +1,152 @@
+import AppKit
+import ServiceManagement
+import SwiftUI
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
+    private enum Keys {
+        static let alwaysOnTop = "alwaysOnTop"
+        static let locked = "lockPosition"
+        static let hidden = "widgetHidden"
+    }
+
+    private let store = CalendarStore()
+    private var panel: WidgetPanel!
+    private var statusItem: NSStatusItem!
+    private let defaults = UserDefaults.standard
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        store.start()
+
+        panel = WidgetPanel(rootView: WidgetView(store: store, openConfig: { [weak self] in self?.openConfig() }))
+        panel.delegate = self
+        panel.apply(alwaysOnTop: defaults.bool(forKey: Keys.alwaysOnTop), locked: defaults.bool(forKey: Keys.locked))
+        PanelPlacement.restore(panel, preferredDisplay: store.config.display)
+        if !defaults.bool(forKey: Keys.hidden) { panel.orderFrontRegardless() }
+
+        setUpStatusItem()
+
+        let nc = NotificationCenter.default
+        nc.addObserver(self, selector: #selector(userMovedPanel), name: WidgetPanel.userMovedNotification, object: nil)
+        nc.addObserver(self, selector: #selector(screensChanged),
+                       name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(systemDidWake), name: NSWorkspace.didWakeNotification, object: nil)
+    }
+
+    // MARK: Window tracking
+
+    @objc private func userMovedPanel() { PanelPlacement.save(panel) }
+
+    func windowDidEndLiveResize(_ notification: Notification) { PanelPlacement.save(panel) }
+
+    @objc private func screensChanged() {
+        // Give macOS a beat to finish shuffling windows after a display (dis)connects.
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            if PanelPlacement.needsRestore(panel) {
+                PanelPlacement.restore(panel, preferredDisplay: store.config.display)
+            }
+        }
+    }
+
+    @objc private func systemDidWake() {
+        Task { await store.refresh() }
+    }
+
+    // MARK: Menu bar
+
+    private func setUpStatusItem() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        let image = NSImage(systemSymbolName: "rectangle.topthird.inset.filled", accessibilityDescription: "Periphery")
+            ?? NSImage(systemSymbolName: "calendar", accessibilityDescription: "Periphery")
+        image?.isTemplate = true
+        statusItem.button?.image = image
+        let menu = NSMenu()
+        menu.delegate = self
+        statusItem.menu = menu
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+
+        add(menu, defaults.bool(forKey: Keys.hidden) ? "Show Widget" : "Hide Widget", #selector(toggleHidden))
+        add(menu, "Refresh Now", #selector(refreshNow), key: "r")
+        menu.addItem(.separator())
+
+        add(menu, "Always on Top", #selector(toggleAlwaysOnTop)).state = defaults.bool(forKey: Keys.alwaysOnTop) ? .on : .off
+        add(menu, "Lock Position", #selector(toggleLocked)).state = defaults.bool(forKey: Keys.locked) ? .on : .off
+
+        let displays = NSMenu()
+        for screen in NSScreen.screens {
+            let item = add(displays, screen.localizedName, #selector(moveToDisplay(_:)))
+            item.representedObject = screen.localizedName
+            item.state = panel.screen == screen ? .on : .off
+        }
+        let displaysItem = NSMenuItem(title: "Move to Display", action: nil, keyEquivalent: "")
+        displaysItem.submenu = displays
+        menu.addItem(displaysItem)
+        add(menu, "Reset Position", #selector(resetPosition))
+        menu.addItem(.separator())
+
+        add(menu, "Open Config…", #selector(openConfig), key: ",")
+        add(menu, "Launch at Login", #selector(toggleLaunchAtLogin)).state =
+            SMAppService.mainApp.status == .enabled ? .on : .off
+        menu.addItem(.separator())
+        add(menu, "Quit Periphery", #selector(NSApplication.terminate(_:)), key: "q").target = NSApp
+    }
+
+    @discardableResult
+    private func add(_ menu: NSMenu, _ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        item.target = self
+        menu.addItem(item)
+        return item
+    }
+
+    @objc private func toggleHidden() {
+        let hide = !defaults.bool(forKey: Keys.hidden)
+        defaults.set(hide, forKey: Keys.hidden)
+        if hide { panel.orderOut(nil) } else { panel.orderFrontRegardless() }
+    }
+
+    @objc private func refreshNow() { Task { await store.refresh() } }
+
+    @objc private func toggleAlwaysOnTop() {
+        defaults.set(!defaults.bool(forKey: Keys.alwaysOnTop), forKey: Keys.alwaysOnTop)
+        applyPanelPrefs()
+    }
+
+    @objc private func toggleLocked() {
+        defaults.set(!defaults.bool(forKey: Keys.locked), forKey: Keys.locked)
+        applyPanelPrefs()
+    }
+
+    private func applyPanelPrefs() {
+        panel.apply(alwaysOnTop: defaults.bool(forKey: Keys.alwaysOnTop), locked: defaults.bool(forKey: Keys.locked))
+    }
+
+    @objc private func moveToDisplay(_ sender: NSMenuItem) {
+        guard let name = sender.representedObject as? String else { return }
+        PanelPlacement.placeDefault(panel, on: PanelPlacement.screen(named: name))
+    }
+
+    @objc private func resetPosition() {
+        PanelPlacement.placeDefault(panel, on: store.config.display.flatMap(PanelPlacement.screen(named:)) ?? panel.screen)
+    }
+
+    @objc func openConfig() {
+        ConfigStore.ensureExists()
+        NSWorkspace.shared.open(ConfigStore.url)
+    }
+
+    @objc private func toggleLaunchAtLogin() {
+        let service = SMAppService.mainApp
+        do {
+            if service.status == .enabled { try service.unregister() } else { try service.register() }
+        } catch {
+            NSApp.activate()
+            NSAlert(error: error).runModal()
+        }
+    }
+}

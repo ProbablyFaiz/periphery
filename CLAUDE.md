@@ -1,0 +1,35 @@
+# Periphery: notes for Claude
+
+Native macOS widget app (Swift 6, SwiftPM, macOS 26+). See README.md for features and layout.
+
+## Build constraints (important)
+This machine has only the Command Line Tools, not Xcode. Consequences:
+- **No `@State` macro.** In this SDK `@State` is a macro whose plugin ships only with Xcode. Use
+  stored `State` instead: `private let hover = State(initialValue: false)` and read/write
+  `hover.wrappedValue`. Other macro-based APIs (`@Entry`, `#Preview`, `@Previewable`) are also
+  unavailable. `@Observable` works (ObservationMacros is in the CLT).
+- **No Swift Testing / XCTest.** Tests live in `Tests/CoreChecks/main.swift` as a plain
+  executable with a tiny `expect` helper. Run with `make test`. Add new checks to the `tests`
+  array at the bottom.
+- The `.app` is assembled by `scripts/build-app.sh` (ad-hoc signed). `make run` / `make install`.
+
+## Architecture
+- `PeripheryCore`: pure Foundation, no UI. `ICSParser` → `CalendarFeed.events(fromICS:...)`
+  expands RRULEs (`RRule.occurrences`) in the event's own time zone, applies EXDATEs and
+  RECURRENCE-ID overrides (including cancelled ones), and detects meeting links.
+- `Periphery` app: `AppDelegate` (menu bar, window lifecycle) → `WidgetPanel` (borderless
+  non-activating NSPanel whose content is an `NSGlassEffectView` hosting SwiftUI) →
+  `WidgetView`. `CalendarStore` (@Observable, MainActor) polls feeds and the config file.
+  `AgendaModel` derives focus event and day sections from events + now.
+
+## Design rules
+Near-black glass, white text at a few opacities (`Theme`), color only for "needs you now"
+(`Theme.accent`). No animation except fades on hover. Keep it quiet: this lives in peripheral
+vision.
+
+## Verifying UI changes
+`make demo` launches against a generated calendar. To screenshot: find the window id with
+`CGWindowListCopyWindowInfo` (owner "Periphery"), then `screencapture -x -R x,y,w,h`. Use the
+screen region rather than `-l <id>`, because window-only captures render glass without its backdrop.
+
+Never commit calendar URLs. Real config lives at `~/.config/periphery/config.json`.
