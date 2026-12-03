@@ -43,6 +43,7 @@ seconds, with no restart needed.
 | `showDeclined` | Show events you've declined (struck through). |
 | `selfEmails` | Optional. Your address(es), for declined detection. Usually inferred from Google's feed. |
 | `refreshMinutes` | Feed polling interval. Also refreshes on wake. |
+| `editor` | Optional. App for "Open Config", e.g. `"Cursor"` or a bundle id. Defaults to your `.json` handler. |
 | `weather` | Optional. `{"enabled": true, "units": "fahrenheit"}`. Add `latitude`, `longitude` (and `name`) to pin a location instead of using Location Services. |
 
 ### Weather

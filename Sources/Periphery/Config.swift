@@ -38,6 +38,9 @@ struct PeripheryConfig: Codable, Sendable {
     var selfEmails: [String]?
     var refreshMinutes: Int?
     var weather: WeatherConfig?
+    /// App used by "Open Config" (name like "Cursor" or a bundle id). Defaults to the system's
+    /// .json handler.
+    var editor: String?
 
     var validSources: [CalendarSource] { calendars.filter { $0.resolvedURL != nil } }
 }

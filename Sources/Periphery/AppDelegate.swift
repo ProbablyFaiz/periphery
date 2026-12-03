@@ -145,7 +145,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     @objc func openConfig() {
         ConfigStore.ensureExists()
-        NSWorkspace.shared.open(ConfigStore.url)
+        let url = ConfigStore.url
+        let workspace = NSWorkspace.shared
+        // Preference order: `editor` from the config (app name or bundle id), the system default
+        // for .json, then known editors. Anything not actually on disk is skipped, since Launch
+        // Services can point at a deleted app, which makes a plain `open` fail silently.
+        var candidates: [URL] = []
+        if let editor = store.config.editor, !editor.isEmpty {
+            if let byID = workspace.urlForApplication(withBundleIdentifier: editor) {
+                candidates.append(byID)
+            } else {
+                let name = editor.hasSuffix(".app") ? editor : editor + ".app"
+                candidates += ["/Applications", "\(NSHomeDirectory())/Applications"].map { URL(fileURLWithPath: $0).appending(path: name) }
+            }
+        }
+        if let systemDefault = workspace.urlForApplication(toOpen: url) { candidates.append(systemDefault) }
+        candidates += ["com.todesktop.230313mzl4w4u92", "com.sublimetext.4", "com.apple.TextEdit"]
+            .compactMap { workspace.urlForApplication(withBundleIdentifier: $0) }
+
+        guard let app = candidates.first(where: { FileManager.default.fileExists(atPath: $0.path) }) else {
+            workspace.activateFileViewerSelecting([url])
+            return
+        }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        workspace.open([url], withApplicationAt: app, configuration: configuration) { _, error in
+            guard error != nil else { return }
+            Task { @MainActor in NSWorkspace.shared.activateFileViewerSelecting([url]) }
+        }
     }
 
     @objc private func toggleLaunchAtLogin() {
