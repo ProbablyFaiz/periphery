@@ -53,7 +53,8 @@ This machine has only the Command Line Tools, not Xcode. Consequences:
   followed by to_do blocks. `NotionTodos.currentList` parses the first list. Edits are
   optimistic, then reconciled by a refresh, and polling pauses while writes are in flight. New
   items are inserted with `position: after_block` (after the list's last item); a new list
-  is a paragraph inserted with `position: start`. Deleting a block moves it to Notion's trash.
+  is a paragraph inserted with `position: start`; double-clicking the list name renames that
+  heading block (the body key must match its type, which is kept in `headerBlockType`). Deleting a block moves it to Notion's trash.
 - `ProcessRunner` drains stdout/stderr while the child runs. Reading only after exit
   deadlocks on outputs over ~64 KB (that's why `ntn` once "timed out").
 - Logging: `Logger(subsystem: "com.probablyfaiz.periphery", ...)`.

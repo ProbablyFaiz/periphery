@@ -84,6 +84,15 @@ final class NotionStore {
         write(["api", "v1/blocks/\(page)/children", "-X", "PATCH", "-d", NotionTodos.newListBody(title: title)])
     }
 
+    /// Renames the current list's heading.
+    func renameList(to title: String) {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, title != list?.title, let header = list?.headerBlockID else { return }
+        let type = list?.headerBlockType ?? "paragraph"
+        list?.title = title
+        write(["api", "v1/blocks/\(header)", "-X", "PATCH", "-d", NotionTodos.textBody(title, blockType: type)])
+    }
+
     func remove(_ item: TodoItem) {
         list?.items.removeAll { $0.id == item.id }
         guard !item.id.hasPrefix("pending-") else { return }

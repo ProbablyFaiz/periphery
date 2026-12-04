@@ -66,10 +66,7 @@ struct TodoSection: View {
                 .tracking(1.4)
                 .foregroundStyle(Theme.tertiary)
             if let list = notion.list {
-                Text(list.title)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(Theme.secondary)
-                    .lineLimit(1)
+                ListTitle(list: list, notion: notion)
             }
             Spacer()
             Button {
@@ -241,5 +238,61 @@ struct NewListConfirmation: View {
     private func cancel() {
         focused = false
         dismiss()
+    }
+}
+
+/// The current list's name; double-click to rename it (Return saves, Esc cancels).
+struct ListTitle: View {
+    let list: TodoList
+    let notion: NotionStore
+    private let editing = State(initialValue: false)
+    private let draft = State(initialValue: "")
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        if editing.wrappedValue {
+            TextField("List name", text: draft.projectedValue)
+                .textFieldStyle(.plain)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Theme.primary)
+                .frame(width: 140)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.white.opacity(0.08)))
+                .focused($focused)
+                .onAppear { focused = true }
+                .onSubmit(commit)
+                .onExitCommand(perform: finish)
+                .onChange(of: focused) { _, isFocused in
+                    if !isFocused { finish() }
+                }
+        } else {
+            Text(list.title)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Theme.secondary)
+                .lineLimit(1)
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) {
+                    guard list.headerBlockID != nil else { return }  // not yet saved
+                    draft.wrappedValue = list.title
+                    // Activate now, while the double-click is the current event, so dictation
+                    // and editing shortcuts reach the field.
+                    TextEntryActivation.begin()
+                    editing.wrappedValue = true
+                }
+                .help("Double-click to rename")
+        }
+    }
+
+    private func commit() {
+        notion.renameList(to: draft.wrappedValue)
+        finish()
+    }
+
+    private func finish() {
+        guard editing.wrappedValue else { return }
+        editing.wrappedValue = false
+        focused = false
+        TextEntryActivation.end()
     }
 }

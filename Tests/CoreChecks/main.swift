@@ -322,6 +322,8 @@ enum TodoTests {
         expect(list.items.map(\.text) == ["Laundry", "Mount SB painting"])   // stops at the older list
         expect(list.remaining == 1)
         expect(list.insertAfterBlockID == "b")                               // new items join this list
+        expect(list.headerBlockType == "paragraph")
+        expect(NotionTodos.textBody("12/2–12/9", blockType: "paragraph") == #"{"paragraph":{"rich_text":[{"text":{"content":"12/2–12/9"},"type":"text"}]}}"#)
 
         let empty = try! NotionTodos.currentList(fromBlocksJSON: Data(#"{"results":[\#(para("h", "12/5"))]}"#.utf8))!
         expect(empty.items.isEmpty && empty.insertAfterBlockID == "h")

@@ -6,11 +6,14 @@ public struct TodoList: Sendable, Equatable {
     public var title: String
     /// The heading block; new items go after the last item (or right after this if empty).
     public var headerBlockID: String?
+    /// The heading's block type ("paragraph", "heading_2", …); renames must use the same key.
+    public var headerBlockType: String?
     public var items: [TodoItem]
 
-    public init(title: String, headerBlockID: String?, items: [TodoItem]) {
+    public init(title: String, headerBlockID: String?, headerBlockType: String? = nil, items: [TodoItem]) {
         self.title = title
         self.headerBlockID = headerBlockID
+        self.headerBlockType = headerBlockType
         self.items = items
     }
 
@@ -40,6 +43,7 @@ public enum NotionTodos {
         let response = try JSONDecoder().decode(BlockList.self, from: data)
         var title: String?
         var headerID: String?
+        var headerType: String?
         var items: [TodoItem] = []
 
         for block in response.results where !(block.in_trash ?? false) {
@@ -53,12 +57,13 @@ public enum NotionTodos {
             if title == nil && items.isEmpty {
                 title = text
                 headerID = block.id
+                headerType = block.type
             } else {
                 break  // the next (older) list begins
             }
         }
         guard title != nil || !items.isEmpty else { return nil }
-        return TodoList(title: title ?? "To-do", headerBlockID: headerID, items: items)
+        return TodoList(title: title ?? "To-do", headerBlockID: headerID, headerBlockType: headerType, items: items)
     }
 
     // MARK: Request bodies (JSON for `ntn api … -d`)
@@ -80,6 +85,11 @@ public enum NotionTodos {
         return json(body)
     }
 
+    /// Replaces a text block's content, e.g. renaming a list heading.
+    public static func textBody(_ text: String, blockType: String) -> String {
+        json([blockType: ["rich_text": [["type": "text", "text": ["content": text]]]]])
+    }
+
     /// A new list = a plain paragraph heading at the top of the page (matching how the page's
     /// existing lists are written). New items then go right after it.
     public static func newListBody(title: String) -> String {
@@ -99,7 +109,7 @@ public enum NotionTodos {
     }
 
     private static func json(_ object: Any) -> String {
-        let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data("{}".utf8)
+        let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data("{}".utf8)
         return String(decoding: data, as: UTF8.self)
     }
 
