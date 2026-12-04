@@ -174,14 +174,16 @@ struct LaunchBar: View {
                     if isFocused { TextEntryActivation.begin() } else { TextEntryActivation.end() }
                 }
 
-            if !draft.wrappedValue.isEmpty {
-                Button(action: submit) {
-                    Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold))
-                }
-                .buttonStyle(.glass(.regular.tint(Theme.accent.opacity(0.35)).interactive()))
-                .controlSize(.small)
+            // Always in the layout (just hidden when empty) so typing doesn't change the row height.
+            Button(action: submit) {
+                Image(systemName: "arrow.up").font(.system(size: 13, weight: .bold))
             }
+            .buttonStyle(.glass(.regular.tint(Theme.accent.opacity(0.35)).interactive()))
+            .controlSize(.small)
+            .opacity(draft.wrappedValue.isEmpty ? 0 : 1)
+            .disabled(draft.wrappedValue.isEmpty)
         }
+        .frame(height: 28)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(focused ? 0.07 : 0.04)))

@@ -84,5 +84,7 @@ sessions (preferences, decisions, gotchas), write it into this file.
 - Text fields: dictation tools (Wispr Flow) and other Accessibility clients only see the
   frontmost app's focused field, so editing a field must activate the app
   (`TextEntryActivation.begin/end`), handing activation back afterwards.
+- Keep `setUpMainMenu()`: ⌘A/C/V/X/Z only work through main-menu Edit items, even in this
+  menu-bar-only app. Wispr Flow inserts text by pasting, so without it dictation fails too.
 - Native tooltips (`.help`) don't appear in this panel, even with
   `allowsToolTipsWhenApplicationIsInactive`. Show hover info inline in SwiftUI instead.
