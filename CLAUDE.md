@@ -81,5 +81,8 @@ sessions (preferences, decisions, gotchas), write it into this file.
   `BatteryDialAnchor`) with a full-window click catcher, so clicking elsewhere dismisses them.
 - Launch box: never start Claude Code in a home directory (it re-prompts for trust every time).
   Home-folder sessions launch in `~/src` (`homeLaunchSubdirectory`).
+- Text fields: dictation tools (Wispr Flow) and other Accessibility clients only see the
+  frontmost app's focused field, so editing a field must activate the app
+  (`TextEntryActivation.begin/end`), handing activation back afterwards.
 - Native tooltips (`.help`) don't appear in this panel, even with
   `allowsToolTipsWhenApplicationIsInactive`. Show hover info inline in SwiftUI instead.

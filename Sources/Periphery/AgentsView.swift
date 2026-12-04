@@ -170,6 +170,9 @@ struct LaunchBar: View {
                 .focused($focused)
                 .onSubmit(submit)
                 .onExitCommand(perform: release)
+                .onChange(of: focused) { _, isFocused in
+                    if isFocused { TextEntryActivation.begin() } else { TextEntryActivation.end() }
+                }
 
             if !draft.wrappedValue.isEmpty {
                 Button(action: submit) {
@@ -202,6 +205,33 @@ struct LaunchBar: View {
     /// Hand the keyboard back to whatever app you were using.
     private func release() {
         focused = false
-        NSWorkspace.shared.frontmostApplication?.activate()
+        TextEntryActivation.end()
+    }
+}
+
+/// The panel normally never activates the app, so it can't steal focus. That also hides its
+/// text fields from dictation tools like Wispr Flow, which type into the focused field of the
+/// *frontmost* app (found via Accessibility). While a text field is being edited, make Periphery
+/// frontmost, then hand activation back to the app you came from.
+@MainActor
+enum TextEntryActivation {
+    private static var previousApp: NSRunningApplication?
+
+    static func begin() {
+        let front = NSWorkspace.shared.frontmostApplication
+        if front?.processIdentifier != ProcessInfo.processInfo.processIdentifier {
+            previousApp = front
+        }
+        NSApp.activate()
+    }
+
+    static func end() {
+        guard NSApp.isActive else { return }
+        if let previousApp, !previousApp.isTerminated {
+            previousApp.activate()
+        } else {
+            NSApp.deactivate()
+        }
+        previousApp = nil
     }
 }
