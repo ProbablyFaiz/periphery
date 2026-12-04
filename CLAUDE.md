@@ -79,5 +79,7 @@ sessions (preferences, decisions, gotchas), write it into this file.
   meaningful changes (`Units.isMeaningfulChange`). Small type, grey (`Theme.secondary`), in bytes/s (KB/s, MB/s), not bits.
 - Popovers/overlays: draw them in-window at the root (see the battery card's
   `BatteryDialAnchor`) with a full-window click catcher, so clicking elsewhere dismisses them.
+- Launch box: never start Claude Code in a home directory (it re-prompts for trust every time).
+  Home-folder sessions launch in `~/src` (`homeLaunchSubdirectory`).
 - Native tooltips (`.help`) don't appear in this panel, even with
   `allowsToolTipsWhenApplicationIsInactive`. Show hover info inline in SwiftUI instead.

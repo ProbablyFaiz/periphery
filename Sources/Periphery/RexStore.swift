@@ -15,6 +15,9 @@ struct RexConfig: Codable, Sendable {
     var path: String?
     /// Command used by the launch box. The instruction is appended as one argument.
     var launchCommand: [String]?
+    /// Where to launch when a session's directory is a home folder, relative to that home
+    /// (Claude Code never remembers trust for ~, so launching there always prompts). Default "src".
+    var homeLaunchSubdirectory: String?
 }
 
 struct RexHost: Hashable, Identifiable, Sendable {
@@ -136,7 +139,10 @@ final class RexStore {
         let command = (config()?.launchCommand ?? ["claude"]) + [instruction]
         var args = host.serverArgs + ["run", "-s", session.session_id, "--interactive", "--focus=false",
                                       "--label", "agent"]
-        if let dir = session.directory { args += ["-c", dir] }
+        if let dir = Self.launchDirectory(for: session, subdirectory: config()?.homeLaunchSubdirectory ?? "src",
+                                          home: homeDirectory(for: host)) {
+            args += ["-c", dir]
+        }
         args += ["--"] + command
         do {
             _ = try await rex(args)
@@ -147,6 +153,27 @@ final class RexStore {
             lastLaunchError = error.localizedDescription
             log.error("launch failed: \(error.localizedDescription, privacy: .public)")
         }
+    }
+
+    /// The session's directory, except that a home folder becomes `<home>/<subdirectory>`
+    /// (e.g. ~/src). rex doesn't expand "~", so an unknown directory resolves against `home`.
+    static func launchDirectory(for session: RexSession, subdirectory: String, home: String?) -> String? {
+        let homePattern = #"^/(Users|home)/[^/]+/?$"#
+        guard let dir = session.directory ?? home else { return nil }
+        guard !subdirectory.isEmpty, dir.range(of: homePattern, options: .regularExpression) != nil else { return dir }
+        return (dir.hasSuffix("/") ? String(dir.dropLast()) : dir) + "/" + subdirectory
+    }
+
+    /// A host's home directory: this Mac's, or inferred from its sessions' directories.
+    private func homeDirectory(for host: RexHost) -> String? {
+        if host.label == nil { return NSHomeDirectory() }
+        for session in sessions[host.id] ?? [] {
+            if let dir = session.directory,
+               let match = dir.range(of: #"^/(Users|home)/[^/]+"#, options: .regularExpression) {
+                return String(dir[match])
+            }
+        }
+        return nil
     }
 
     private func appClientID(on host: RexHost) async -> String? {
