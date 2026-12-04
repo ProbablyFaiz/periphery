@@ -16,6 +16,26 @@ struct BatteryStatus: Equatable {
     var inputWatts: Double?
     /// The charger's rating (W), when known.
     var adapterWatts: Double?
+
+    // Details (shown when the dial is clicked)
+    var cycleCount: Int?
+    var designCapacity: Int?          // mAh
+    var fullChargeCapacity: Int?      // mAh, what the battery holds today
+    var condition: String?            // macOS's health assessment
+    var minutesToEmpty: Int?
+    var minutesToFull: Int?
+    var systemWatts: Double?          // what the Mac is consuming right now
+    var batteryWatts: Double?         // + charging, − discharging
+    var voltage: Double?              // V
+    var adapterVolts: Double?
+    var adapterAmps: Double?
+    var notChargingReason: Int?
+
+    /// Full-charge capacity as a share of design capacity (capped at 100, as macOS shows it).
+    var healthPercent: Int? {
+        guard let full = fullChargeCapacity, let design = designCapacity, design > 0 else { return nil }
+        return min(100, Int((Double(full) / Double(design) * 100).rounded()))
+    }
 }
 
 struct NetworkStatus: Equatable {
@@ -33,6 +53,9 @@ struct NetworkStatus: Equatable {
 final class SystemStatsStore {
     private(set) var battery: BatteryStatus?
     private(set) var network = NetworkStatus()
+
+    /// Whether the battery detail card is open.
+    var showingBatteryDetails = ProcessInfo.processInfo.environment["PERIPHERY_SHOW_BATTERY"] != nil
 
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private let pathMonitor = NWPathMonitor()
@@ -151,6 +174,12 @@ final class SystemStatsStore {
         let telemetry = dict["PowerTelemetryData"] as? [String: Any]
         let adapter = dict["AdapterDetails"] as? [String: Any]
         let inputMilliwatts = telemetry?["SystemPowerIn"] as? Int
+        let batteryData = dict["BatteryData"] as? [String: Any]
+        let minutes = { (key: String) -> Int? in
+            guard let m = dict[key] as? Int, m > 0, m < 65535 else { return nil }  // 65535 = still estimating
+            return m
+        }
+        let mW = { (v: Any?) in (v as? Int).map { Double($0) / 1000 } }
 
         return BatteryStatus(
             percent: max > 0 ? Int((Double(current) / Double(max) * 100).rounded()) : current,
@@ -158,7 +187,39 @@ final class SystemStatsStore {
             isCharging: dict["IsCharging"] as? Bool ?? false,
             isFullyCharged: dict["FullyCharged"] as? Bool ?? false,
             inputWatts: plugged ? inputMilliwatts.map { Double($0) / 1000 } : nil,
-            adapterWatts: plugged ? (adapter?["Watts"] as? Int).map(Double.init) : nil
+            adapterWatts: plugged ? (adapter?["Watts"] as? Int).map(Double.init) : nil,
+            cycleCount: dict["CycleCount"] as? Int,
+            designCapacity: (batteryData?["DesignCapacity"] as? Int) ?? (dict["DesignCapacity"] as? Int),
+            // On Apple silicon these live in the nested BatteryData dictionary.
+            fullChargeCapacity: (batteryData?["AppleRawMaxCapacity"] as? Int) ?? (dict["AppleRawMaxCapacity"] as? Int),
+            condition: batteryCondition(),
+            minutesToEmpty: plugged ? nil : (minutes("AvgTimeToEmpty") ?? minutes("TimeRemaining")),
+            minutesToFull: plugged ? minutes("AvgTimeToFull") : nil,
+            systemWatts: mW(telemetry?["SystemLoad"]),
+            batteryWatts: mW(telemetry?["BatteryPower"]).map { plugged ? $0 : -abs($0) },
+            voltage: (dict["Voltage"] as? Int).map { Double($0) / 1000 },
+            adapterVolts: plugged ? (adapter?["AdapterVoltage"] as? Int).map { Double($0) / 1000 } : nil,
+            adapterAmps: plugged ? (adapter?["Current"] as? Int).map { Double($0) / 1000 } : nil,
+            notChargingReason: (dict["ChargerData"] as? [String: Any])?["NotChargingReason"] as? Int
         )
+    }
+
+    /// macOS's battery health assessment ("Good" is what System Settings shows as "Normal").
+    private static func batteryCondition() -> String? {
+        guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+              let list = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef]
+        else { return nil }
+        for source in list {
+            guard let desc = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String: Any],
+                  (desc[kIOPSTypeKey] as? String) == kIOPSInternalBatteryType
+            else { continue }
+            switch desc[kIOPSBatteryHealthKey] as? String {
+            case "Good": return "Normal"
+            case "Fair", "Poor": return "Service recommended"
+            case let other?: return other
+            case nil: return nil
+            }
+        }
+        return nil
     }
 }

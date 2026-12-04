@@ -274,6 +274,38 @@ enum UnitTests {
     }
 }
 
+enum AgentTests {
+    static func summarizesRexSweeps() {
+        let json = """
+        {"agents":[
+          {"session_id":"s1","session":"mesa-dos","block_id":"b1","title":"Claude Code",
+           "records":[{"state":"done","app":"claude-code","effective_app":"claude-code","updated_at":"2026-12-03T15:50:28.070201360-08:00"}]},
+          {"session_id":"s2","session":"slab","block_id":"b2",
+           "records":[{"state":"blocked","kind":"permission","app":"claude-code","msg":"UnVuIGxzPw==","updated_at":"2026-12-03T15:58:00-08:00"}]},
+          {"session_id":"s3","session":"wolfe","block_id":"b3",
+           "records":[{"state":"idle","app":"claude-code"}]},
+          {"session_id":"s4","session":"old","block_id":"b4",
+           "records":[{"state":"done","app":"claude-code","updated_at":"2026-12-03T09:00:00-08:00"}]},
+          {"session_id":"s5","session":"fontain","block_id":"b5",
+           "records":[{"state":"working","app":"codex","progress":40,"updated_at":"2026-12-03T15:55:00-08:00"}]}
+        ],"sessions":[{"session_id":"s1","label":"mesa-dos","cwd":"file://poirot/home/faiz/src/caldera/mesa"}]}
+        """
+        let sweep = try! JSONDecoder().decode(RexSweep.self, from: Data(json.utf8))
+        expect(sweep.sessions.first?.directory == "/home/faiz/src/caldera/mesa")
+
+        let summary = AgentBoard.summarize([("poirot", sweep)], now: date("20261203T160000"))
+        expect(summary.rows.map(\.session) == ["slab", "fontain", "mesa-dos", "wolfe"])  // blocked, working, done, idle; stale done dropped
+        expect(summary.idleCount == 1)
+        expect(summary.rows[0].stateLabel == "needs permission")
+        expect(summary.rows[0].message == "Run ls?")                             // base64 msg decoded
+        expect(summary.rows[1].stateLabel == "working 40%")
+        expect(summary.rows[1].appName == "Codex")
+
+        let empty = try! JSONDecoder().decode(RexSweep.self, from: Data(#"{"agents":{},"sessions":{}}"#.utf8))
+        expect(empty.agents.isEmpty)                                               // Lua's empty-table quirk
+    }
+}
+
 // MARK: - Minimal harness (Swift Testing needs full Xcode; this runs with just the CLT)
 
 nonisolated(unsafe) var failures = 0
@@ -287,6 +319,7 @@ func expect(_ condition: @autoclosure () -> Bool, file: StaticString = #fileID, 
 }
 
 let tests: [(String, () -> Void)] = [
+    ("AgentTests.summarizesRexSweeps", AgentTests.summarizesRexSweeps),
     ("UnitTests.formatsByteRates", UnitTests.formatsByteRates),
     ("WeatherTests.decodesOpenMeteoAndSelectsHours", WeatherTests.decodesOpenMeteoAndSelectsHours),
     ("WeatherTests.decodesMetNorway", WeatherTests.decodesMetNorway),

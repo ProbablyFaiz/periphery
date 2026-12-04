@@ -5,7 +5,10 @@ vision: a dark Liquid Glass panel pinned to a corner of a display. It shows the 
 (or the next one) with a one-click **Join** button, a quiet agenda for the next few days, and
 local weather: current conditions, an hourly curve for the rest of the day with sunrise/sunset,
 and a few days at a glance. Opposite the clock: a battery dial (charge level, plus charger draw
-in watts when plugged in) and upload/download throughput (bytes/s) with the active network adapter.
+in watts when plugged in) and upload/download throughput (bytes/s) with the active network adapter. Click the dial for
+power and battery-health details. Bottom right: **Agents**, showing every Claude Code (or other
+status-reporting) pane across your [Rex](https://www.superlogical.com/rex) hosts with its state
+(click to jump to it), plus a box to launch Claude Code with an instruction in any Rex session.
 
 Design rules: near-black glass, no animation, no artwork, and color only for things that need
 you right now (a live or imminent meeting).
@@ -44,6 +47,7 @@ seconds, with no restart needed.
 | `selfEmails` | Optional. Your address(es), for declined detection. Usually inferred from Google's feed. |
 | `refreshMinutes` | Feed polling interval. Also refreshes on wake. |
 | `editor` | Optional. App for "Open Config", e.g. `"Cursor"` or a bundle id. Defaults to your `.json` handler. |
+| `rex` | Optional. `{"enabled": true, "hosts": ["local", "faiz@poirot"], "launchCommand": ["claude"]}`. Hosts default to this Mac plus everything in `rex hosts`. |
 | `weather` | Optional. `{"enabled": true, "units": "fahrenheit"}`. Add `latitude`, `longitude` (and `name`) to pin a location instead of using Location Services. |
 
 ### Weather
@@ -84,5 +88,4 @@ scripts/                 build-app.sh (bundles + ad-hoc signs), demo-feed.py
 
 ## Ideas
 
-- Claude Code session status via hooks
 - Multiple widget modules / layouts

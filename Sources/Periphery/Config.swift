@@ -38,6 +38,7 @@ struct PeripheryConfig: Codable, Sendable {
     var selfEmails: [String]?
     var refreshMinutes: Int?
     var weather: WeatherConfig?
+    var rex: RexConfig?
     /// App used by "Open Config" (name like "Cursor" or a bundle id). Defaults to the system's
     /// .json handler.
     var editor: String?

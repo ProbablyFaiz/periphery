@@ -8,7 +8,16 @@ struct SystemStatsView: View {
     var body: some View {
         HStack(alignment: .center, spacing: 30) {
             if let battery = stats.battery {
-                BatteryDial(battery: battery)
+                Button {
+                    stats.showingBatteryDetails.toggle()
+                } label: {
+                    BatteryDial(battery: battery)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                // The detail card is drawn by WidgetView at the root, anchored here, so a click
+                // anywhere else in the widget can dismiss it.
+                .anchorPreference(key: BatteryDialAnchor.self, value: .bounds) { $0 }
             }
             NetworkReadout(network: stats.network)
         }
@@ -119,5 +128,107 @@ struct NetworkReadout: View {
         case .other: "Connected"
         case .none: "Offline"
         }
+    }
+}
+
+struct BatteryDialAnchor: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
+    }
+}
+
+/// Opened by clicking the dial: power flow, time estimates, and battery health.
+struct BatteryDetailCard: View {
+    let battery: BatteryStatus
+    let close: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(statusLine)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Theme.primary)
+                Spacer()
+                Button(action: close) {
+                    Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.tertiary)
+            }
+
+            section("Power") {
+                if let adapter = battery.adapterWatts {
+                    row("Adapter", adapterLine(adapter))
+                }
+                if let input = battery.inputWatts { row("Drawing from charger", watts(input)) }
+                if let system = battery.systemWatts { row("Mac is using", watts(system)) }
+                if let b = battery.batteryWatts, abs(b) >= 0.5 {
+                    row(b > 0 ? "Charging battery at" : "Battery supplying", watts(abs(b)))
+                }
+            }
+
+            section("Battery") {
+                row("Charge", "\(battery.percent)%")
+                if let health = battery.healthPercent { row("Maximum capacity", "\(health)%") }
+                if let condition = battery.condition { row("Condition", condition) }
+                if let cycles = battery.cycleCount { row("Cycle count", "\(cycles)") }
+                if let full = battery.fullChargeCapacity, let design = battery.designCapacity {
+                    row("Capacity", "\(full.formatted()) / \(design.formatted()) mAh")
+                }
+                if let v = battery.voltage { row("Voltage", String(format: "%.2f V", v)) }
+            }
+        }
+        .padding(18)
+        .frame(width: 320)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.black.opacity(0.88)))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .strokeBorder(LinearGradient(colors: [.white.opacity(0.18), .white.opacity(0.05)],
+                                         startPoint: .top, endPoint: .bottom), lineWidth: 1))
+        .shadow(color: .black.opacity(0.6), radius: 24, y: 10)
+    }
+
+    private var statusLine: String {
+        if battery.isPluggedIn {
+            if let m = battery.minutesToFull, battery.isCharging { return "Charging · full in \(duration(m))" }
+            if battery.isCharging { return "Charging" }
+            if battery.isFullyCharged || battery.percent >= 100 { return "Fully charged" }
+            return "Plugged in · not charging"   // e.g. Optimized Battery Charging holding at 80%
+        }
+        if let m = battery.minutesToEmpty { return "On battery · \(duration(m)) left" }
+        return "On battery"
+    }
+
+    private func adapterLine(_ w: Double) -> String {
+        var s = "\(Int(w)) W"
+        if let v = battery.adapterVolts, let a = battery.adapterAmps {
+            s += String(format: " · %.0f V / %.1f A", v, a)
+        }
+        return s
+    }
+
+    private func watts(_ w: Double) -> String { String(format: w < 10 ? "%.1f W" : "%.0f W", w) }
+
+    private func duration(_ minutes: Int) -> String {
+        minutes < 60 ? "\(minutes)m" : "\(minutes / 60)h \(minutes % 60)m"
+    }
+
+    private func section(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title.uppercased())
+                .font(.system(size: 11, weight: .semibold))
+                .tracking(1.2)
+                .foregroundStyle(Theme.tertiary)
+            content()
+        }
+    }
+
+    private func row(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label).foregroundStyle(Theme.tertiary)
+            Spacer(minLength: 12)
+            Text(value).monospacedDigit().foregroundStyle(Theme.secondary)
+        }
+        .font(.system(size: 14))
     }
 }

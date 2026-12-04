@@ -16,6 +16,7 @@ struct WidgetView: View {
     let store: CalendarStore
     let weather: WeatherStore
     let stats: SystemStatsStore
+    let rex: RexStore
     var openConfig: () -> Void = {}
     // `State` as a stored value rather than `@State`: on the CLT-only toolchain `@State` is a
     // macro whose plugin ships with Xcode. SwiftUI discovers this storage the same way.
@@ -42,6 +43,21 @@ struct WidgetView: View {
         )
         // The panel never becomes key (so it never steals focus); keep controls looking active anyway.
         .environment(\.controlActiveState, .key)
+        .overlayPreferenceValue(BatteryDialAnchor.self) { anchor in
+            GeometryReader { proxy in
+                if stats.showingBatteryDetails, let anchor, let battery = stats.battery {
+                    let dial = proxy[anchor]
+                    ZStack(alignment: .topLeading) {
+                        // Click anywhere outside the card (including the dial) to close it.
+                        Color.black.opacity(0.001)
+                            .contentShape(Rectangle())
+                            .onTapGesture { stats.showingBatteryDetails = false }
+                        BatteryDetailCard(battery: battery) { stats.showingBatteryDetails = false }
+                            .offset(x: dial.minX - 40, y: dial.maxY + 12)
+                    }
+                }
+            }
+        }
         .overlay(alignment: .topTrailing) { cornerControls.padding(20) }
         .onHover { h in withAnimation(.easeOut(duration: 0.25)) { hoverState.wrappedValue = h } }
         .environment(\.colorScheme, .dark)
@@ -71,7 +87,13 @@ struct WidgetView: View {
 
                 Rectangle().fill(Theme.hairline).frame(width: 1).padding(.horizontal, 34)
 
-                AgendaList(model: model, now: now, showsEmpty: store.isConfigured)
+                VStack(alignment: .leading, spacing: 20) {
+                    AgendaList(model: model, now: now, showsEmpty: store.isConfigured)
+                    if rex.isEnabled && rex.isAvailable {
+                        Rectangle().fill(Theme.hairline).frame(height: 1)
+                        AgentsPanel(rex: rex, now: now)
+                    }
+                }
             }
         } else {
             VStack(alignment: .leading, spacing: 22) {
@@ -124,27 +146,31 @@ struct WidgetView: View {
             if hovering {
                 if let sync = store.lastSync {
                     Text("Synced \(sync.formatted(.relative(presentation: .named)))")
-                        .font(.system(size: 11))
+                        .font(.system(size: 14))
                         .foregroundStyle(Theme.tertiary)
                 }
                 Button { Task { await store.refresh() } } label: {
-                    Image(systemName: "arrow.clockwise").frame(width: 16, height: 16)
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 15, weight: .medium))
+                        .frame(width: 22, height: 22)
                 }
                 .help("Refresh")
                 Button(action: openConfig) {
-                    Image(systemName: "slider.horizontal.3").frame(width: 16, height: 16)
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 15, weight: .medium))
+                        .frame(width: 22, height: 22)
                 }
                 .help("Open config")
             }
             if !store.problems.isEmpty {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 12))
+                    .font(.system(size: 15))
                     .foregroundStyle(Theme.warning.opacity(0.75))
                     .help(store.problems.joined(separator: "\n"))
             }
         }
         .buttonStyle(.glass)
-        .controlSize(.small)
+        .controlSize(.regular)
     }
 }
 

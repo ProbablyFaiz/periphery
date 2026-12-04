@@ -33,6 +33,20 @@ This machine has only the Command Line Tools, not Xcode. Consequences:
   `sysctl(NET_RT_IFLIST2)` summed over `en*` interfaces (tunnels excluded to avoid double
   counting). `NWPathMonitor` gives the primary Wi-Fi/Ethernet link, and CoreWLAN gives the SSID,
   which needs the Location Services grant the weather already has.
+- Agents (Rex): `RexStore` runs a Lua sweep (`sweepScript`, written to Caches) with
+  `rex [-S host] do agents.lua --json` every 5 s per host. Hosts are this Mac plus everything in
+  `rex hosts`. The script must `session.attach` each session before `session.list_blocks`;
+  `rex.call` returns `nil, err` rather than throwing. Status comes from the Program Status
+  Protocol (`program_status`: idle/working/done/blocked/error). Claude Code builds that don't
+  report status are inferred from the pane title (owner process named like `2.1.323`, spinner
+  glyph = working). Lua encodes empty tables as `{}`, so decoders must accept that. Focus =
+  `-C <app client> do session.select` + `rex focus`; launch = `rex run -s … -c … --interactive
+  --focus=false -- claude "<instruction>"` (argv passes through intact, no quoting needed).
+- The rex CLI lives inside Rex (`~/Library/Application Support/com.superlogical.rex/RexServer/
+  Versions/Current/Rex Server.app/Contents/MacOS/rex`), not necessarily on PATH.
+- Battery details: capacity keys (`DesignCapacity`, `AppleRawMaxCapacity`) are nested under
+  `BatteryData` on Apple silicon. `PERIPHERY_SHOW_BATTERY=1` opens the detail card at launch
+  (for screenshots).
 - Logging: `Logger(subsystem: "com.probablyfaiz.periphery", ...)`.
 
 ## Design rules
@@ -63,5 +77,7 @@ sessions (preferences, decisions, gotchas), write it into this file.
   icon on hover.
 - Bandwidth readout must stay calm: smoothed, redrawn at most every 6 s, and only for
   meaningful changes (`Units.isMeaningfulChange`). Small type, grey (`Theme.secondary`), in bytes/s (KB/s, MB/s), not bits.
+- Popovers/overlays: draw them in-window at the root (see the battery card's
+  `BatteryDialAnchor`) with a full-window click catcher, so clicking elsewhere dismisses them.
 - Native tooltips (`.help`) don't appear in this panel, even with
   `allowsToolTipsWhenApplicationIsInactive`. Show hover info inline in SwiftUI instead.
