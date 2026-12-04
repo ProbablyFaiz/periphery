@@ -220,6 +220,10 @@ enum TextEntryActivation {
     private static var previousApp: NSRunningApplication?
 
     static func begin() {
+        // Only for a real click into a field. SwiftUI can focus a field on its own (e.g. when
+        // the panel first appears), and that must never pull activation away from your work.
+        guard let event = NSApp.currentEvent,
+              [.leftMouseDown, .leftMouseUp, .keyDown].contains(event.type) else { return }
         let front = NSWorkspace.shared.frontmostApplication
         if front?.processIdentifier != ProcessInfo.processInfo.processIdentifier {
             previousApp = front

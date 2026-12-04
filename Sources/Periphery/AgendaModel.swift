@@ -44,7 +44,8 @@ struct AgendaModel {
         }
 
         let today = cal.startOfDay(for: now)
-        let focusID = focus?.id
+        // The focus event used to have its own card and was omitted here; the agenda now lists everything.
+        let focusID: String? = nil
         days = (0...daysAhead).compactMap { offset -> Day? in
             guard let dayStart = cal.date(byAdding: .day, value: offset, to: today),
                   let dayEnd = cal.date(byAdding: .day, value: 1, to: dayStart)

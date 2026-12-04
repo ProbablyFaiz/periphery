@@ -17,6 +17,7 @@ struct WidgetView: View {
     let weather: WeatherStore
     let stats: SystemStatsStore
     let rex: RexStore
+    let notion: NotionStore
     var openConfig: () -> Void = {}
     // `State` as a stored value rather than `@State`: on the CLT-only toolchain `@State` is a
     // macro whose plugin ships with Xcode. SwiftUI discovers this storage the same way.
@@ -74,10 +75,14 @@ struct WidgetView: View {
                         Spacer(minLength: 20)
                         SystemStatsView(stats: stats)
                     }
-                    focusSection(model: model, now: now)
+                    noticeSection
                     if weather.isEnabled {
                         WeatherSection(weather: weather, now: now)
-                            .padding(.top, 6)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if notion.isEnabled && notion.isAvailable {
+                        Rectangle().fill(Theme.hairline).frame(height: 1)
+                        TodoSection(notion: notion)
                             .frame(maxHeight: .infinity, alignment: .top)
                     } else {
                         Spacer(minLength: 0)
@@ -102,7 +107,7 @@ struct WidgetView: View {
                     Spacer(minLength: 20)
                     SystemStatsView(stats: stats)
                 }
-                focusSection(model: model, now: now)
+                noticeSection
                 if weather.isEnabled {
                     WeatherSection(weather: weather, now: now).fixedSize(horizontal: false, vertical: true)
                 }
@@ -111,15 +116,11 @@ struct WidgetView: View {
         }
     }
 
+    /// Only shown when the calendar needs setup; otherwise the agenda carries everything.
     @ViewBuilder
-    private func focusSection(model: AgendaModel, now: Date) -> some View {
+    private var noticeSection: some View {
         if let error = store.configError {
-            NoticeCard(
-                title: "Couldn’t read config",
-                detail: error,
-                actionTitle: "Open Config",
-                action: openConfig
-            )
+            NoticeCard(title: "Couldn’t read config", detail: error, actionTitle: "Open Config", action: openConfig)
         } else if !store.isConfigured {
             NoticeCard(
                 title: "Connect a calendar",
@@ -127,17 +128,6 @@ struct WidgetView: View {
                 actionTitle: "Open Config",
                 action: openConfig
             )
-        } else if let focus = model.focus {
-            FocusCard(event: focus, now: now, upNext: model.upNext)
-        } else {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Nothing scheduled")
-                    .font(.system(size: 24, weight: .medium))
-                    .foregroundStyle(Theme.secondary)
-                Text(store.daysAhead == 0 ? "Clear for the rest of today" : "Clear for the next \(store.daysAhead + 1) days")
-                    .font(.system(size: 15))
-                    .foregroundStyle(Theme.tertiary)
-            }
         }
     }
 
@@ -190,135 +180,6 @@ struct ClockHeader: View {
                 .foregroundStyle(Theme.secondary)
                 .padding(.leading, 3)
         }
-    }
-}
-
-// MARK: - Focus card
-
-struct FocusCard: View {
-    let event: CalendarEvent
-    let now: Date
-    let upNext: CalendarEvent?
-
-    private var isLive: Bool { event.start <= now && event.end > now }
-    private var needsAttention: Bool { isLive || event.start.timeIntervalSince(now) <= 10 * 60 }
-
-    private var label: String {
-        if isLive { return "Now · \(TimeText.span(event.end.timeIntervalSince(now))) left" }
-        let cal = Calendar.current
-        if cal.isDate(event.start, inSameDayAs: now) || event.start.timeIntervalSince(now) < 6 * 3600 {
-            return "Next · in \(TimeText.span(event.start.timeIntervalSince(now)))"
-        }
-        if cal.isDateInTomorrow(event.start) { return "Tomorrow" }
-        return event.start.formatted(.dateTime.weekday(.wide))
-    }
-
-    private var timeLine: String {
-        var parts = [TimeText.interval.string(from: event.start, to: event.end)]
-        if event.meeting == nil, let loc = event.location { parts.append(loc) }
-        return parts.joined(separator: "  ·  ")
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(label.uppercased())
-                .font(.system(size: 12, weight: .semibold))
-                .tracking(1.4)
-                .foregroundStyle(needsAttention ? Theme.accent : Theme.tertiary)
-
-            Text(event.title)
-                .font(.system(size: 28, weight: .semibold))
-                .foregroundStyle(Theme.primary)
-                .lineLimit(2)
-
-            Text(timeLine)
-                .font(.system(size: 15))
-                .foregroundStyle(Theme.secondary)
-                .lineLimit(1)
-
-            if isLive {
-                ProgressTrack(fraction: now.timeIntervalSince(event.start) / max(event.duration, 1))
-                    .padding(.top, 2)
-            }
-
-            if event.meeting != nil || upNext != nil {
-                HStack(alignment: .center, spacing: 16) {
-                    if let link = event.meeting {
-                        JoinButton(link: link, prominent: needsAttention)
-                    }
-                    if let next = upNext {
-                        Text("Then **\(next.title)** at \(TimeText.time(next.start))")
-                            .font(.system(size: 13))
-                            .foregroundStyle(Theme.tertiary)
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.top, 6)
-            }
-        }
-        .padding(24)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.white.opacity(0.035))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(
-                LinearGradient(colors: [.white.opacity(0.13), .white.opacity(0.02)], startPoint: .top, endPoint: .bottom),
-                lineWidth: 1
-            )
-        )
-    }
-}
-
-struct ProgressTrack: View {
-    let fraction: Double
-
-    var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.08))
-                Capsule().fill(Theme.accent.opacity(0.75))
-                    .frame(width: geo.size.width * min(max(fraction, 0), 1))
-            }
-        }
-        .frame(height: 3)
-    }
-}
-
-struct JoinButton: View {
-    let link: MeetingLink
-    let prominent: Bool
-
-    var body: some View {
-        HStack(spacing: 6) { buttons }
-    }
-
-    @ViewBuilder
-    private var buttons: some View {
-        Button { MeetingOpener.open(link) } label: {
-            Label("Join \(link.provider.displayName)", systemImage: "video.fill")
-                .font(.system(size: 14, weight: .semibold))
-                .padding(.horizontal, 6)
-                .padding(.vertical, 3)
-        }
-        .buttonStyle(.glass(prominent ? .regular.tint(Theme.accent.opacity(0.45)).interactive() : .regular.interactive()))
-        .controlSize(.large)
-        .help(link.tooltip)
-
-        Menu {
-            MeetingLinkMenuItems(link: link)
-        } label: {
-            Image(systemName: "chevron.down")
-                .font(.system(size: 12, weight: .semibold))
-                .frame(height: 22)
-        }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .buttonStyle(.glass(.regular.interactive()))
-        .controlSize(.large)
-        .fixedSize()
-        .help("More options")
     }
 }
 
@@ -424,11 +285,12 @@ struct EventRow: View {
 
     var body: some View {
         let live = event.start <= now && event.end > now
+        let soon = !live && event.start > now && event.start.timeIntervalSince(now) <= 10 * 60
         HStack(alignment: .firstTextBaseline, spacing: 16) {
             Text(TimeText.time(event.start))
                 .font(.system(size: 16.5))
                 .monospacedDigit()
-                .foregroundStyle(live ? Theme.accent.opacity(0.9) : Theme.tertiary)
+                .foregroundStyle(live || soon ? Theme.accent.opacity(0.9) : Theme.tertiary)
                 .frame(width: 92, alignment: .trailing)
 
             Text(event.title)

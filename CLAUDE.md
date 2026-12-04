@@ -47,6 +47,15 @@ This machine has only the Command Line Tools, not Xcode. Consequences:
 - Battery details: capacity keys (`DesignCapacity`, `AppleRawMaxCapacity`) are nested under
   `BatteryData` on Apple silicon. `PERIPHERY_SHOW_BATTERY=1` opens the detail card at launch
   (for screenshots).
+- To-dos (Notion): `NotionStore` shells out to the `ntn` CLI (`ntn api …`), which carries
+  Faiz's Notion login, so there's no integration token. The page (`notion.todoPage` in config)
+  is a rolling list: newest list at the top as a plain paragraph heading (e.g. "12/2+")
+  followed by to_do blocks. `NotionTodos.currentList` parses the first list. Edits are
+  optimistic, then reconciled by a refresh, and polling pauses while writes are in flight. New
+  items are inserted with `position: after_block` (after the list's last item); a new list
+  is a paragraph inserted with `position: start`. Deleting a block moves it to Notion's trash.
+- `ProcessRunner` drains stdout/stderr while the child runs. Reading only after exit
+  deadlocks on outputs over ~64 KB (that's why `ntn` once "timed out").
 - Logging: `Logger(subsystem: "com.probablyfaiz.periphery", ...)`.
 
 ## Design rules
@@ -72,9 +81,12 @@ sessions (preferences, decisions, gotchas), write it into this file.
 ## Preferences
 - The widget lives in the top third of Faiz's portrait-mounted Gigabyte M32U, viewed from a
   distance: err toward larger type.
-- Calendar: show 5 days after today. Each meeting with a link gets a Join button and a chevron
-  menu (Copy Link / Open in Browser). Agenda rows reveal "Join <provider>" next to the camera
-  icon on hover.
+- Calendar: show 5 days after today, as one agenda list (there's no separate next-meeting card).
+  Live or starting-within-10-minutes meetings get an accent-colored time. Each meeting with a
+  link gets a camera button (hover reveals "Join <provider>") and a chevron menu (Copy Link /
+  Open in Browser).
+- Layout: left column = clock + battery/network, compact weather (sunrise/sunset right-aligned on
+  the high/low line, hourly strip, 4 days), then to-dos. Right column = agenda, then agents.
 - Bandwidth readout must stay calm: smoothed, redrawn at most every 6 s, and only for
   meaningful changes (`Units.isMeaningfulChange`). Small type, grey (`Theme.secondary`), in bytes/s (KB/s, MB/s), not bits.
 - Popovers/overlays: draw them in-window at the root (see the battery card's
@@ -84,6 +96,8 @@ sessions (preferences, decisions, gotchas), write it into this file.
 - Text fields: dictation tools (Wispr Flow) and other Accessibility clients only see the
   frontmost app's focused field, so editing a field must activate the app
   (`TextEntryActivation.begin/end`), handing activation back afterwards.
+- `TextEntryActivation.begin()` only activates for a real click or keypress, and the panel
+  clears its first responder at launch, so nothing can steal focus on its own.
 - Keep `setUpMainMenu()`: ⌘A/C/V/X/Z only work through main-menu Edit items, even in this
   menu-bar-only app. Wispr Flow inserts text by pasting, so without it dictation fails too.
 - Native tooltips (`.help`) don't appear in this panel, even with

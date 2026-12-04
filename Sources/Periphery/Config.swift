@@ -39,6 +39,7 @@ struct PeripheryConfig: Codable, Sendable {
     var refreshMinutes: Int?
     var weather: WeatherConfig?
     var rex: RexConfig?
+    var notion: NotionConfig?
     /// App used by "Open Config" (name like "Cursor" or a bundle id). Defaults to the system's
     /// .json handler.
     var editor: String?

@@ -306,6 +306,34 @@ enum AgentTests {
     }
 }
 
+enum TodoTests {
+    static func parsesNewestListAndBuildsRequests() {
+        func todo(_ id: String, _ text: String, _ checked: Bool) -> String {
+            #"{"id":"\#(id)","type":"to_do","to_do":{"rich_text":[{"plain_text":"\#(text)"}],"checked":\#(checked)}}"#
+        }
+        func para(_ id: String, _ text: String) -> String {
+            #"{"id":"\#(id)","type":"paragraph","paragraph":{"rich_text":[\#(text.isEmpty ? "" : #"{"plain_text":"\#(text)"}"#)]}}"#
+        }
+        let blocks = [para("h1", "12/2+"), todo("a", "Laundry", true), para("blank", ""), todo("b", "Mount SB painting", false),
+                      para("h2", "11/19"), todo("c", "Breakfast", true)]
+        let json = #"{"results":[\#(blocks.joined(separator: ","))]}"#
+        let list = try! NotionTodos.currentList(fromBlocksJSON: Data(json.utf8))!
+        expect(list.title == "12/2+")
+        expect(list.items.map(\.text) == ["Laundry", "Mount SB painting"])   // stops at the older list
+        expect(list.remaining == 1)
+        expect(list.insertAfterBlockID == "b")                               // new items join this list
+
+        let empty = try! NotionTodos.currentList(fromBlocksJSON: Data(#"{"results":[\#(para("h", "12/5"))]}"#.utf8))!
+        expect(empty.items.isEmpty && empty.insertAfterBlockID == "h")
+
+        let body = NotionTodos.appendBody(text: "Buy \"milk\"", afterBlockID: "b")
+        expect(body.contains(#""after_block":{"id":"b"}"#) && body.contains(#"Buy \"milk\""#))
+        expect(NotionTodos.checkedBody(true) == #"{"to_do":{"checked":true}}"#)
+        expect(NotionTodos.newListBody(title: "12/3").contains(#""position":{"type":"start"}"#))
+        expect(NotionTodos.defaultListTitle(for: date("20261203T090000"), calendar: { var c = Calendar(identifier: .gregorian); c.timeZone = la; return c }()) == "12/3")
+    }
+}
+
 // MARK: - Minimal harness (Swift Testing needs full Xcode; this runs with just the CLT)
 
 nonisolated(unsafe) var failures = 0
@@ -319,6 +347,7 @@ func expect(_ condition: @autoclosure () -> Bool, file: StaticString = #fileID, 
 }
 
 let tests: [(String, () -> Void)] = [
+    ("TodoTests.parsesNewestListAndBuildsRequests", TodoTests.parsesNewestListAndBuildsRequests),
     ("AgentTests.summarizesRexSweeps", AgentTests.summarizesRexSweeps),
     ("UnitTests.formatsByteRates", UnitTests.formatsByteRates),
     ("WeatherTests.decodesOpenMeteoAndSelectsHours", WeatherTests.decodesOpenMeteoAndSelectsHours),

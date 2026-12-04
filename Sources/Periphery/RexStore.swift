@@ -187,49 +187,9 @@ final class RexStore {
 
     // MARK: Process plumbing
 
-    enum RexError: LocalizedError {
-        case failed(String)
-        case timedOut
-        var errorDescription: String? {
-            switch self {
-            case .failed(let msg): msg.isEmpty ? "rex failed" : msg
-            case .timedOut: "rex timed out"
-            }
-        }
-    }
-
     nonisolated private func rex(_ args: [String], timeout: TimeInterval = 10) async throws -> String {
-        guard let path = await rexPath else { throw RexError.failed("rex not found") }
-        return try await withCheckedThrowingContinuation { continuation in
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: path)
-            process.arguments = args
-            let stdout = Pipe(), stderr = Pipe()
-            process.standardOutput = stdout
-            process.standardError = stderr
-            process.standardInput = FileHandle.nullDevice
-
-            let once = ResumeOnce(continuation)
-            process.terminationHandler = { p in
-                let out = String(decoding: stdout.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-                let err = String(decoding: stderr.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-                if p.terminationStatus == 0 {
-                    once.resume(.success(out))
-                } else {
-                    once.resume(.failure(RexError.failed(err.trimmingCharacters(in: .whitespacesAndNewlines))))
-                }
-            }
-            do {
-                try process.run()
-            } catch {
-                once.resume(.failure(error))
-                return
-            }
-            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
-                if process.isRunning { process.terminate() }
-                once.resume(.failure(RexError.timedOut))
-            }
-        }
+        guard let path = await rexPath else { throw ProcessRunner.Failure.failed("rex not found") }
+        return try await ProcessRunner.run(path, args, timeout: timeout)
     }
 
     private static func locateRex(_ configured: String?) -> String? {
@@ -305,20 +265,4 @@ final class RexStore {
     end
     return { agents = agents, sessions = sessions }
     """
-}
-
-/// Resumes a continuation exactly once, from whichever of termination/timeout happens first.
-private final class ResumeOnce: @unchecked Sendable {
-    private let lock = NSLock()
-    private var continuation: CheckedContinuation<String, Error>?
-
-    init(_ continuation: CheckedContinuation<String, Error>) { self.continuation = continuation }
-
-    func resume(_ result: Result<String, Error>) {
-        lock.lock()
-        let c = continuation
-        continuation = nil
-        lock.unlock()
-        c?.resume(with: result)
-    }
 }

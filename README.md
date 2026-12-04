@@ -47,6 +47,7 @@ seconds, with no restart needed.
 | `selfEmails` | Optional. Your address(es), for declined detection. Usually inferred from Google's feed. |
 | `refreshMinutes` | Feed polling interval. Also refreshes on wake. |
 | `editor` | Optional. App for "Open Config", e.g. `"Cursor"` or a bundle id. Defaults to your `.json` handler. |
+| `notion` | Optional. `{"todoPage": "<page URL or id>"}`. Shows the newest list on a rolling to-dos page: check/uncheck, add, remove, and start a new list. Uses the [`ntn`](https://developers.notion.com) CLI's login. |
 | `rex` | Optional. `{"enabled": true, "hosts": ["local", "faiz@poirot"], "launchCommand": ["claude"], "homeLaunchSubdirectory": "src"}`. Launches from a session sitting in a home folder start in `~/src` instead, avoiding Claude Code's trust prompt for `~`. Hosts default to this Mac plus everything in `rex hosts`. |
 | `weather` | Optional. `{"enabled": true, "units": "fahrenheit"}`. Add `latitude`, `longitude` (and `name`) to pin a location instead of using Location Services. |
 
