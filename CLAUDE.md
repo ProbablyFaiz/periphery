@@ -54,7 +54,9 @@ This machine has only the Command Line Tools, not Xcode. Consequences:
   `BatteryData` on Apple silicon. `PERIPHERY_SHOW_BATTERY=1` opens the detail card at launch
   (for screenshots).
 - To-dos (Notion): `NotionStore` shells out to the `ntn` CLI (`ntn api …`), which carries
-  Faiz's Notion login, so there's no integration token. The page (`notion.todoPage` in config)
+  Faiz's Notion login, so there's no integration token. `notion.workspace`
+  is passed as `NOTION_WORKSPACE_ID`, because `ntn`'s default workspace changes on every login
+  (to-dos live in Faiz's personal workspace). The page (`notion.todoPage` in config)
   is a rolling list: newest list at the top as a plain paragraph heading (e.g. "12/2+")
   followed by to_do blocks. `NotionTodos.currentList` parses the first list. Edits are
   optimistic, then reconciled by a refresh, and polling pauses while writes are in flight. New

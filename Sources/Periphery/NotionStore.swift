@@ -7,6 +7,9 @@ struct NotionConfig: Codable, Sendable {
     var enabled: Bool?
     /// The rolling to-dos page: a Notion URL or page id.
     var todoPage: String?
+    /// Workspace id the page lives in (see `ntn whoami`). Defaults to `ntn`'s default workspace,
+    /// which changes whenever you log in to another one.
+    var workspace: String?
     /// Path to the `ntn` CLI. Defaults to ~/.local/bin/ntn, then Homebrew.
     var path: String?
 }
@@ -113,9 +116,13 @@ final class NotionStore {
         if let pageURL { NSWorkspace.shared.open(pageURL) }
     }
 
+    private var ntnEnvironment: [String: String] {
+        config()?.workspace.map { ["NOTION_WORKSPACE_ID": $0] } ?? [:]
+    }
+
     nonisolated private func ntn(_ args: [String]) async throws -> String {
         guard let path = await ntnPath else { throw ProcessRunner.Failure.failed("ntn not found") }
-        return try await ProcessRunner.run(path, args, timeout: 15)
+        return try await ProcessRunner.run(path, args, environment: ntnEnvironment, timeout: 15)
     }
 
     /// Accepts a page id (dashed or not) or any Notion URL ending in one.

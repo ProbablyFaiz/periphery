@@ -13,11 +13,16 @@ enum ProcessRunner {
         }
     }
 
-    static func run(_ path: String, _ args: [String], timeout: TimeInterval = 10) async throws -> String {
+    /// `environment` is merged over the inherited environment.
+    static func run(_ path: String, _ args: [String], environment: [String: String] = [:],
+                    timeout: TimeInterval = 10) async throws -> String {
         try await withCheckedThrowingContinuation { continuation in
             let process = Process()
             process.executableURL = URL(fileURLWithPath: path)
             process.arguments = args
+            if !environment.isEmpty {
+                process.environment = ProcessInfo.processInfo.environment.merging(environment) { $1 }
+            }
             let stdout = Pipe(), stderr = Pipe()
             process.standardOutput = stdout
             process.standardError = stderr
