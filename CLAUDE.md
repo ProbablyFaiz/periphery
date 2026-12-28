@@ -100,6 +100,9 @@ sessions (preferences, decisions, gotchas), write it into this file.
   meaningful changes (`Units.isMeaningfulChange`). Small type, grey (`Theme.secondary`), in bytes/s (KB/s, MB/s), not bits.
 - Popovers/overlays: draw them in-window at the root (see the battery card's
   `BatteryDialAnchor`) with a full-window click catcher, so clicking elsewhere dismisses them.
+- Agents: the session name stays one color (`Theme.primary`) in every state; changing it is
+  distracting. State shows only in the glyph and the state label. The header's chevron collapses
+  the section to one line at the bottom (`RexStore.isCollapsed`), giving the space to the agenda.
 - Launch box: never start Claude Code in a home directory (it re-prompts for trust every time).
   Home-folder sessions launch in `~/src` (`homeLaunchSubdirectory`).
 - Text fields: dictation tools (Wispr Flow) and other Accessibility clients only see the

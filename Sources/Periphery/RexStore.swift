@@ -119,6 +119,12 @@ final class RexStore {
         idleCount = summary.idleCount
     }
 
+    /// Whether the agents section is folded down to its header. Remembered across launches.
+    var isCollapsed = UserDefaults.standard.bool(forKey: RexStore.collapsedDefaultsKey) {
+        didSet { UserDefaults.standard.set(isCollapsed, forKey: Self.collapsedDefaultsKey) }
+    }
+    private static let collapsedDefaultsKey = "agents.collapsed"
+
     // MARK: Launch target
 
     struct LaunchTarget {

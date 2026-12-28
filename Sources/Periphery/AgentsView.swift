@@ -9,36 +9,57 @@ struct AgentsPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
-            if rex.rows.isEmpty {
-                Text(rex.idleCount > 0 ? "No agents need you" : "No agents running")
-                    .font(.system(size: 16))
-                    .foregroundStyle(Theme.tertiary)
-            } else {
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(rex.rows.prefix(5)) { row in
-                        AgentRowView(row: row, now: now, multiHost: rex.hosts.count > 1) {
-                            Task { await rex.focus(row) }
-                        }
+            if !rex.isCollapsed {
+                agents
+                LaunchBar(rex: rex)
+                    .padding(.top, 4)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var agents: some View {
+        if rex.rows.isEmpty {
+            Text(rex.idleCount > 0 ? "No agents need you" : "No agents running")
+                .font(.system(size: 16))
+                .foregroundStyle(Theme.tertiary)
+        } else {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(rex.rows.prefix(5)) { row in
+                    AgentRowView(row: row, now: now, multiHost: rex.hosts.count > 1) {
+                        Task { await rex.focus(row) }
                     }
                 }
             }
-            LaunchBar(rex: rex)
-                .padding(.top, 4)
         }
     }
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            SectionLabel("Agents")
-            Spacer()
-            HStack(spacing: 6) {
-                ForEach(rex.hosts) { host in
-                    Text(host.name)
-                        .strikethrough(rex.offline.contains(host.id), color: Theme.tertiary)
-                        .foregroundStyle(rex.offline.contains(host.id) ? Theme.tertiary.opacity(0.6) : Theme.tertiary)
+            Button { rex.isCollapsed.toggle() } label: {
+                HStack(spacing: 7) {
+                    SectionLabel("Agents")
+                    Image(systemName: rex.isCollapsed ? "chevron.right" : "chevron.down")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.tertiary)
+                        .frame(width: 12)
                 }
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
             }
-            .font(.system(size: 13))
+            .buttonStyle(.plain)
+            .accessibilityLabel(rex.isCollapsed ? "Expand agents" : "Collapse agents")
+            Spacer()
+            if !rex.isCollapsed {
+                HStack(spacing: 6) {
+                    ForEach(rex.hosts) { host in
+                        Text(host.name)
+                            .strikethrough(rex.offline.contains(host.id), color: Theme.tertiary)
+                            .foregroundStyle(rex.offline.contains(host.id) ? Theme.tertiary.opacity(0.6) : Theme.tertiary)
+                    }
+                }
+                .font(.system(size: 13))
+            }
         }
     }
 }
@@ -57,7 +78,7 @@ struct AgentRowView: View {
                     .frame(width: 16)
                 Text(row.session)
                     .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(row.state == .idle ? Theme.tertiary : row.state == .done ? Theme.secondary : Theme.primary)
+                    .foregroundStyle(Theme.primary)
                     .lineLimit(1)
                 if multiHost {
                     Text(row.host)
@@ -163,6 +184,8 @@ struct LaunchBar: View {
             .opacity(draft.wrappedValue.isEmpty ? 0 : 1)
             .disabled(draft.wrappedValue.isEmpty)
         }
+        // Collapsing the section removes the field without a focus change, so hand activation back here.
+        .onDisappear { if focused { TextEntryActivation.end() } }
         .frame(height: 28)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
