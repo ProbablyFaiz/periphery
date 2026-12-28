@@ -32,18 +32,13 @@ final class NotionStore {
 
     var pageID: String? { config()?.todoPage.flatMap(Self.extractPageID) }
     var isEnabled: Bool { (config()?.enabled ?? true) && pageID != nil }
-    var pageURL: URL? { pageID.map { URL(string: "https://www.notion.so/\($0.replacingOccurrences(of: "-", with: ""))")! } }
+    var pageURL: URL? { pageID.flatMap { URL(string: "https://www.notion.so/\($0.replacingOccurrences(of: "-", with: ""))") } }
 
     func start() {
         ntnPath = ProcessRunner.locate([config()?.path, "\(NSHomeDirectory())/.local/bin/ntn",
                                         "/opt/homebrew/bin/ntn", "/usr/local/bin/ntn"])
         isAvailable = ntnPath != nil
-        loop = Task { [weak self] in
-            while !Task.isCancelled {
-                await self?.refresh()
-                try? await Task.sleep(for: .seconds(30))
-            }
-        }
+        loop = poll(every: .seconds(30)) { [weak self] in await self?.refresh() }
     }
 
     func refresh() async {
@@ -71,7 +66,7 @@ final class NotionStore {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, let page = pageID else { return }
         let after = list?.insertAfterBlockID
-        list?.items.append(TodoItem(id: "pending-\(UUID().uuidString)", text: text, checked: false))
+        list?.items.append(.pending(text: text))
         write(["api", "v1/blocks/\(page)/children", "-X", "PATCH", "-d",
                NotionTodos.appendBody(text: text, afterBlockID: after)])
     }
@@ -95,7 +90,7 @@ final class NotionStore {
 
     func remove(_ item: TodoItem) {
         list?.items.removeAll { $0.id == item.id }
-        guard !item.id.hasPrefix("pending-") else { return }
+        guard !item.isPending else { return }
         // Notion moves deleted blocks to the trash, so this is recoverable.
         write(["api", "v1/blocks/\(item.id)", "-X", "DELETE"])
     }

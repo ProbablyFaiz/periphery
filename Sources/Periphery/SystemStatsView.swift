@@ -209,9 +209,7 @@ struct BatteryDetailCard: View {
 
     private func watts(_ w: Double) -> String { String(format: w < 10 ? "%.1f W" : "%.0f W", w) }
 
-    private func duration(_ minutes: Int) -> String {
-        minutes < 60 ? "\(minutes)m" : "\(minutes / 60)h \(minutes % 60)m"
-    }
+    private func duration(_ minutes: Int) -> String { TimeText.compactDuration(TimeInterval(minutes * 60)) }
 
     private func section(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 6) {

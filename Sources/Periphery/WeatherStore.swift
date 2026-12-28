@@ -5,7 +5,7 @@ import Observation
 import PeripheryCore
 import os
 
-private let log = Logger(subsystem: "com.probablyfaiz.periphery", category: "weather")
+private let log = Logger.periphery("weather")
 
 struct WeatherConfig: Codable, Sendable {
     var enabled: Bool?
@@ -52,6 +52,11 @@ final class WeatherStore {
     @ObservationIgnored private var isRefreshing = false
     @ObservationIgnored private let defaults = UserDefaults.standard
 
+    private enum Keys {
+        static let placeName = "weather.placeName"
+        static let coordinates = "weather.coordinates"
+    }
+
     var isEnabled: Bool { config()?.enabled ?? true }
 
     init(config: @escaping () -> WeatherConfig?) {
@@ -63,7 +68,7 @@ final class WeatherStore {
                   let cached = try? MetNorway.decode(data, fahrenheit: usesFahrenheit) {
             forecast = cached
         }
-        placeName = defaults.string(forKey: "weather.placeName")
+        placeName = defaults.string(forKey: Keys.placeName)
         coordinates = cachedCoordinates
     }
 
@@ -77,12 +82,7 @@ final class WeatherStore {
     }
 
     func start() {
-        loop = Task { [weak self] in
-            while !Task.isCancelled {
-                await self?.refresh()
-                try? await Task.sleep(for: .seconds(20 * 60))
-            }
-        }
+        loop = poll(every: .seconds(20 * 60)) { [weak self] in await self?.refresh() }
     }
 
     func refresh() async {
@@ -127,8 +127,10 @@ final class WeatherStore {
 
         if let name = cfg?.name, fixed != nil {
             placeName = name
-        } else if fixed == nil, placeName == nil || previous == nil || previous!.distance(to: coords) > 5_000 {
-            await lookUpPlaceName(coords)
+        } else if fixed == nil {
+            // Look the name up again only after moving more than a few km.
+            let moved = previous.map { $0.distance(to: coords) > 5_000 } ?? true
+            if placeName == nil || moved { await lookUpPlaceName(coords) }
         }
     }
 
@@ -136,28 +138,32 @@ final class WeatherStore {
     /// a fallback. Open-Meteo's IPv4 endpoint is unreachable from some networks, so keep its
     /// timeout short.
     private static func fetchForecast(_ c: Coordinates, fahrenheit: Bool) async -> WeatherForecast? {
-        let fm = FileManager.default
-        do {
-            var request = URLRequest(url: WeatherForecast.url(latitude: c.latitude, longitude: c.longitude, fahrenheit: fahrenheit))
-            request.timeoutInterval = 8
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-            let forecast = try WeatherForecast.decode(data)
-            try? data.write(to: cacheURL, options: .atomic)
-            try? fm.removeItem(at: metCacheURL)
+        var openMeteo = URLRequest(url: WeatherForecast.url(latitude: c.latitude, longitude: c.longitude, fahrenheit: fahrenheit))
+        openMeteo.timeoutInterval = 8
+        if let forecast = await fetch(openMeteo, cacheAs: cacheURL, replacing: metCacheURL, decode: WeatherForecast.decode) {
             return forecast
-        } catch {}
+        }
+        var metNorway = URLRequest(url: MetNorway.url(latitude: c.latitude, longitude: c.longitude))
+        metNorway.timeoutInterval = 15
+        metNorway.setValue(MetNorway.userAgent, forHTTPHeaderField: "User-Agent")
+        return await fetch(metNorway, cacheAs: metCacheURL, replacing: cacheURL) {
+            try MetNorway.decode($0, fahrenheit: fahrenheit)
+        }
+    }
+
+    /// Fetches and decodes one provider's forecast. On success the raw response becomes the
+    /// launch cache, and the other provider's cache is dropped so a stale one never wins.
+    private static func fetch(_ request: URLRequest, cacheAs cache: URL, replacing other: URL,
+                              decode: (Data) throws -> WeatherForecast) async -> WeatherForecast? {
         do {
-            var request = URLRequest(url: MetNorway.url(latitude: c.latitude, longitude: c.longitude))
-            request.timeoutInterval = 15
-            request.setValue(MetNorway.userAgent, forHTTPHeaderField: "User-Agent")
             let (data, response) = try await URLSession.shared.data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-            let forecast = try MetNorway.decode(data, fahrenheit: fahrenheit)
-            try? data.write(to: metCacheURL, options: .atomic)
-            try? fm.removeItem(at: cacheURL)
+            let forecast = try decode(data)
+            try? data.write(to: cache, options: .atomic)
+            try? FileManager.default.removeItem(at: other)
             return forecast
         } catch {
+            log.info("\(request.url?.host() ?? "forecast", privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
             return nil
         }
     }
@@ -181,21 +187,16 @@ final class WeatherStore {
         }
         guard let name else { return }
         placeName = name
-        defaults.set(name, forKey: "weather.placeName")
+        defaults.set(name, forKey: Keys.placeName)
     }
 
     private var cachedCoordinates: Coordinates? {
-        get { defaults.data(forKey: "weather.coordinates").flatMap { try? JSONDecoder().decode(Coordinates.self, from: $0) } }
-        set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: "weather.coordinates") }
+        get { defaults.data(forKey: Keys.coordinates).flatMap { try? JSONDecoder().decode(Coordinates.self, from: $0) } }
+        set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: Keys.coordinates) }
     }
 
-    private static var cacheDirectory: URL {
-        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appending(path: "Periphery")
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir
-    }
-    private static var cacheURL: URL { cacheDirectory.appending(path: "weather-openmeteo.json") }
-    private static var metCacheURL: URL { cacheDirectory.appending(path: "weather-metno.json") }
+    private static var cacheURL: URL { AppPaths.caches.appending(path: "weather-openmeteo.json") }
+    private static var metCacheURL: URL { AppPaths.caches.appending(path: "weather-metno.json") }
 }
 
 /// One-shot, async wrapper around CLLocationManager.

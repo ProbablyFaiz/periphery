@@ -18,15 +18,21 @@ This machine has only the Command Line Tools, not Xcode. Consequences:
 ## Architecture
 - `PeripheryCore`: pure Foundation, no UI. `ICSParser` → `CalendarFeed.events(fromICS:...)`
   expands RRULEs (`RRule.occurrences`) in the event's own time zone, applies EXDATEs and
-  RECURRENCE-ID overrides (including cancelled ones), and detects meeting links.
+  RECURRENCE-ID overrides (including cancelled ones), and detects meeting links. `AgendaModel`
+  groups events + now into day sections. Formatting that doesn't need UI (`TimeText`, `Units`)
+  lives here too, so it can be checked in `CoreChecks`.
 - `Periphery` app: `AppDelegate` (menu bar, window lifecycle) → `WidgetPanel` (borderless
   non-activating NSPanel whose content is an `NSGlassEffectView` hosting SwiftUI) →
-  `WidgetView`. `CalendarStore` (@Observable, MainActor) polls feeds and the config file.
-  `AgendaModel` derives focus event and day sections from events + now.
+  `WidgetView` (layout) → section views (`AgendaView`, `WeatherView`, `TodoView`, `AgentsView`,
+  `SystemStatsView`). `CalendarStore` (@Observable, MainActor) polls feeds and the config file.
+- Shared app plumbing: `poll(every:)` for store refresh loops, `AppPaths.caches` for anything
+  cached on disk, `Logger.periphery(_:)`, `ProcessRunner.locate` for finding CLIs. In views,
+  `Theme`, `SectionLabel` and `Hairline` (Theme.swift), and `.activatesAppWhileFocused(focused)`
+  for any text field. `AppDelegate.refreshAll()` is the one place that refreshes every store
+  (menu, corner button, wake from sleep).
 - Weather: `WeatherStore` (location via `LocationProvider`, or fixed coords from config) →
   Open-Meteo (`WeatherForecast.decode`), falling back to MET Norway (`MetNorway.decode`).
   Both map into the same `WeatherForecast`. `SolarTimes` computes sunrise/sunset locally.
-  `WeatherSection` uses `ViewThatFits` to drop daily rows when vertical space is short.
 - System stats: `SystemStatsStore` polls every 2 s. Battery comes from the `AppleSmartBattery`
   IORegistry entry (`PowerTelemetryData.SystemPowerIn` = watts drawn from the charger,
   `AdapterDetails.Watts` = adapter rating). Network throughput is the 64-bit counters from
@@ -102,4 +108,5 @@ sessions (preferences, decisions, gotchas), write it into this file.
 - Keep `setUpMainMenu()`: ⌘A/C/V/X/Z only work through main-menu Edit items, even in this
   menu-bar-only app. Wispr Flow inserts text by pasting, so without it dictation fails too.
 - Native tooltips (`.help`) don't appear in this panel, even with
-  `allowsToolTipsWhenApplicationIsInactive`. Show hover info inline in SwiftUI instead.
+  `allowsToolTipsWhenApplicationIsInactive`. Show hover info inline in SwiftUI instead (e.g.
+  calendar feed problems appear next to the corner buttons on hover). Don't add `.help`.

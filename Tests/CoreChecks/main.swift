@@ -306,6 +306,59 @@ enum AgentTests {
     }
 }
 
+enum FormattingTests {
+    static func formatsDurationsAgesAndDegrees() {
+        expect(TimeText.compactDuration(25 * 60) == "25m")
+        expect(TimeText.compactDuration(60 * 60) == "1h")
+        expect(TimeText.compactDuration(95 * 60) == "1h 35m")
+        expect(TimeText.compactDuration(-60) == "0m")
+        let now = date("20261204T120000")
+        expect(TimeText.age(since: now.addingTimeInterval(-30), now: now) == "now")
+        expect(TimeText.age(since: now.addingTimeInterval(-12 * 60), now: now) == "12m")
+        expect(TimeText.age(since: now.addingTimeInterval(-3 * 3600 - 59), now: now) == "3h")
+        expect(TimeText.age(since: now.addingTimeInterval(-50 * 3600), now: now) == "2d")
+        expect(TimeText.age(since: now.addingTimeInterval(60), now: now) == "now")  // clock skew
+        expect(Units.degrees(71.6) == "72°")
+        expect(Units.degrees(-0.4) == "0°")
+        expect(WeatherCondition.isSnow(77) && !WeatherCondition.isSnow(63))
+    }
+}
+
+enum AgendaTests {
+    static func groupsEventsIntoDays() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = la
+        let now = date("20261204T103000")
+        func event(_ uid: String, _ start: String, _ end: String, allDay: Bool = false) -> CalendarEvent {
+            CalendarEvent(uid: uid, title: uid, start: date(start), end: date(end), isAllDay: allDay)
+        }
+        let events = [
+            event("ended", "20261204T090000", "20261204T100000"),
+            event("live", "20261204T100000", "20261204T110000"),
+            event("soon", "20261204T103500", "20261204T110000"),
+            event("later", "20261204T150000", "20261204T160000"),
+            event("trip", "20261204T000000", "20261206T000000", allDay: true),
+            event("tomorrow", "20261205T093000", "20261205T100000"),
+            event("too-far", "20261208T093000", "20261208T100000"),
+        ]
+        let model = AgendaModel(events: events, now: now, daysAhead: 2, calendar: cal)
+        expect(model.days.count == 3)
+        expect(model.days.map(\.label).prefix(2) == ["Today", "Tomorrow"])
+        // Today drops what's over but keeps the meeting in progress.
+        expect(model.days[0].timed.map(\.uid) == ["live", "soon", "later"])
+        expect(model.days[0].allDay.map(\.uid) == ["trip"])
+        expect(model.days[1].timed.map(\.uid) == ["tomorrow"])
+        expect(model.days[1].allDay.map(\.uid) == ["trip"])        // multi-day spans both
+        expect(model.days[2].isEmpty)
+        // Accent only for live or within 10 minutes.
+        let byID = Dictionary(uniqueKeysWithValues: events.map { ($0.uid, $0) })
+        expect(byID["live"]!.needsAttention(at: now) && byID["live"]!.isLive(at: now))
+        expect(byID["soon"]!.needsAttention(at: now) && !byID["soon"]!.isLive(at: now))
+        expect(!byID["later"]!.needsAttention(at: now))
+        expect(!byID["ended"]!.needsAttention(at: now))
+    }
+}
+
 enum TodoTests {
     static func parsesNewestListAndBuildsRequests() {
         func todo(_ id: String, _ text: String, _ checked: Bool) -> String {
@@ -333,6 +386,9 @@ enum TodoTests {
         expect(NotionTodos.checkedBody(true) == #"{"to_do":{"checked":true}}"#)
         expect(NotionTodos.newListBody(title: "12/3").contains(#""position":{"type":"start"}"#))
         expect(NotionTodos.defaultListTitle(for: date("20261203T090000"), calendar: { var c = Calendar(identifier: .gregorian); c.timeZone = la; return c }()) == "12/3")
+        let pending = TodoItem.pending(text: "Call mom")
+        expect(pending.isPending && !pending.checked && pending.text == "Call mom")
+        expect(!TodoItem(id: "abc", text: "x", checked: false).isPending)
     }
 }
 
@@ -352,6 +408,8 @@ let tests: [(String, () -> Void)] = [
     ("TodoTests.parsesNewestListAndBuildsRequests", TodoTests.parsesNewestListAndBuildsRequests),
     ("AgentTests.summarizesRexSweeps", AgentTests.summarizesRexSweeps),
     ("UnitTests.formatsByteRates", UnitTests.formatsByteRates),
+    ("FormattingTests.formatsDurationsAgesAndDegrees", FormattingTests.formatsDurationsAgesAndDegrees),
+    ("AgendaTests.groupsEventsIntoDays", AgendaTests.groupsEventsIntoDays),
     ("WeatherTests.decodesOpenMeteoAndSelectsHours", WeatherTests.decodesOpenMeteoAndSelectsHours),
     ("WeatherTests.decodesMetNorway", WeatherTests.decodesMetNorway),
     ("WeatherTests.computesSunriseSunset", WeatherTests.computesSunriseSunset),

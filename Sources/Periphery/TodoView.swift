@@ -61,10 +61,7 @@ struct TodoSection: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text("TO-DO")
-                .font(.system(size: 13.5, weight: .semibold))
-                .tracking(1.4)
-                .foregroundStyle(Theme.tertiary)
+            SectionLabel("To-do")
             if let list = notion.list {
                 ListTitle(list: list, notion: notion)
             }
@@ -136,7 +133,7 @@ struct TodoRow: View {
                 .foregroundStyle(item.checked ? Theme.tertiary : Color.white.opacity(0.86))
                 .strikethrough(item.checked, color: Theme.tertiary)
                 .lineLimit(1)
-                .opacity(item.id.hasPrefix("pending-") ? 0.6 : 1)
+                .opacity(item.isPending ? 0.6 : 1)
 
             Spacer(minLength: 8)
 
@@ -180,9 +177,7 @@ struct AddTodoField: View {
                 .onExitCommand {
                     focused = false
                 }
-                .onChange(of: focused) { _, isFocused in
-                    if isFocused { TextEntryActivation.begin() } else { TextEntryActivation.end() }
-                }
+                .activatesAppWhileFocused(focused)
         }
         .padding(.vertical, 6)
     }
@@ -211,9 +206,7 @@ struct NewListConfirmation: View {
                 .focused($focused)
                 .onSubmit(confirm)
                 .onExitCommand(perform: cancel)
-                .onChange(of: focused) { _, isFocused in
-                    if isFocused { TextEntryActivation.begin() } else { TextEntryActivation.end() }
-                }
+                .activatesAppWhileFocused(focused)
             Spacer()
             Button("Cancel", action: cancel)
                 .buttonStyle(.plain)
@@ -247,6 +240,9 @@ struct ListTitle: View {
     let notion: NotionStore
     private let editing = State(initialValue: false)
     private let draft = State(initialValue: "")
+    /// Set once the field has really had focus. Activation and key-window changes when the field
+    /// first appears briefly flip focus, so only a loss of focus *after* that should end editing.
+    private let hadFocus = State(initialValue: false)
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -260,11 +256,18 @@ struct ListTitle: View {
                 .padding(.vertical, 2)
                 .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.white.opacity(0.08)))
                 .focused($focused)
-                .onAppear { focused = true }
+                .onAppear {
+                    // Give activation and key-window changes a moment to settle first.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { focused = true }
+                }
                 .onSubmit(commit)
                 .onExitCommand(perform: finish)
                 .onChange(of: focused) { _, isFocused in
-                    if !isFocused { finish() }
+                    if isFocused {
+                        hadFocus.wrappedValue = true
+                    } else if hadFocus.wrappedValue {
+                        finish()  // clicked elsewhere
+                    }
                 }
         } else {
             Text(list.title)
@@ -280,7 +283,6 @@ struct ListTitle: View {
                     TextEntryActivation.begin()
                     editing.wrappedValue = true
                 }
-                .help("Double-click to rename")
         }
     }
 
@@ -292,6 +294,7 @@ struct ListTitle: View {
     private func finish() {
         guard editing.wrappedValue else { return }
         editing.wrappedValue = false
+        hadFocus.wrappedValue = false
         focused = false
         TextEntryActivation.end()
     }

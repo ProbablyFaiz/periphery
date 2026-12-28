@@ -68,7 +68,7 @@ struct CurrentConditions: View {
                     .foregroundStyle(Color.white.opacity(0.85))
                     .frame(width: 48)
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(Self.degrees(c.temperature))
+                    Text(Units.degrees(c.temperature))
                         .font(.system(size: 46, weight: .thin))
                         .monospacedDigit()
                         .foregroundStyle(Theme.primary)
@@ -87,7 +87,7 @@ struct CurrentConditions: View {
                         HStack(spacing: 5) {
                             Image(systemName: e.isSunrise ? "sunrise" : "sunset")
                                 .symbolRenderingMode(.hierarchical)
-                            Text(e.time.formatted(date: .omitted, time: .shortened)).monospacedDigit()
+                            Text(TimeText.time(e.time)).monospacedDigit()
                         }
                         // The next one to happen is slightly brighter.
                         .foregroundStyle(e == nextSun ? Theme.secondary : Theme.tertiary)
@@ -98,8 +98,7 @@ struct CurrentConditions: View {
             .foregroundStyle(Theme.tertiary)
 
             if let rain = forecast.precipitationSoon(from: now) {
-                let isSnow = [71, 73, 75, 77, 85, 86].contains(rain.code)
-                let kind = isSnow ? "Snow" : "Rain"
+                let kind = WeatherCondition.isSnow(rain.code) ? "Snow" : "Rain"
                 let chance = rain.precipitationChance.map { " · \($0)%" } ?? ""
                 Text(rain.time <= now
                     ? "\(kind) likely this hour\(chance)"
@@ -112,11 +111,12 @@ struct CurrentConditions: View {
 
     private var detailLine: String {
         var parts: [String] = []
-        if Self.degrees(forecast.current.apparentTemperature) != Self.degrees(forecast.current.temperature) {
-            parts.append("Feels \(Self.degrees(forecast.current.apparentTemperature))")
+        let feels = Units.degrees(forecast.current.apparentTemperature)
+        if feels != Units.degrees(forecast.current.temperature) {
+            parts.append("Feels \(feels)")
         }
         if let today = forecast.today(at: now) {
-            parts.append("H \(Self.degrees(today.high))  L \(Self.degrees(today.low))")
+            parts.append("H \(Units.degrees(today.high))  L \(Units.degrees(today.low))")
         }
         if let place { parts.append(place) }
         return parts.joined(separator: "  ·  ")
@@ -133,8 +133,6 @@ struct CurrentConditions: View {
     }
 
     private var nextSun: SunEvent? { sun.first { $0.time > now } }
-
-    static func degrees(_ t: Double) -> String { "\(Int(t.rounded()))°" }
 }
 
 // MARK: - Hourly
@@ -156,7 +154,7 @@ struct HourlyStrip: View {
                         .font(.system(size: 16))
                         .foregroundStyle(Color.white.opacity(0.65))
                         .frame(height: 20)
-                    Text(CurrentConditions.degrees(hour.temperature))
+                    Text(Units.degrees(hour.temperature))
                         .font(.system(size: 15, weight: .medium))
                         .monospacedDigit()
                         .foregroundStyle(i == 0 ? Theme.primary : Theme.secondary)
@@ -200,19 +198,19 @@ struct DailyForecast: View {
                         .font(.system(size: 16))
                         .foregroundStyle(Color.white.opacity(0.7))
                         .frame(width: 26)
-                    Text((day.precipitationChance ?? 0) >= 30 ? "\(day.precipitationChance!)%" : "")
+                    Text(day.precipitationChance.flatMap { $0 >= 30 ? "\($0)%" : nil } ?? "")
                         .font(.system(size: 13))
                         .monospacedDigit()
                         .foregroundStyle(Theme.tertiary)
                         .frame(width: 38, alignment: .leading)
-                    Text(CurrentConditions.degrees(day.low))
+                    Text(Units.degrees(day.low))
                         .font(.system(size: 16))
                         .monospacedDigit()
                         .foregroundStyle(Theme.tertiary)
                         .frame(width: 42, alignment: .trailing)
                     RangeBar(low: day.low, high: day.high, min: lo, max: hi)
                         .frame(height: 4)
-                    Text(CurrentConditions.degrees(day.high))
+                    Text(Units.degrees(day.high))
                         .font(.system(size: 16, weight: .medium))
                         .monospacedDigit()
                         .foregroundStyle(Theme.primary)

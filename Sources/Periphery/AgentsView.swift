@@ -1,4 +1,3 @@
-import AppKit
 import PeripheryCore
 import SwiftUI
 
@@ -30,10 +29,7 @@ struct AgentsPanel: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text("AGENTS")
-                .font(.system(size: 13.5, weight: .semibold))
-                .tracking(1.4)
-                .foregroundStyle(Theme.tertiary)
+            SectionLabel("Agents")
             Spacer()
             HStack(spacing: 6) {
                 ForEach(rex.hosts) { host in
@@ -79,7 +75,7 @@ struct AgentRowView: View {
                     .foregroundStyle(row.state == .blocked ? Theme.accent : row.state == .error ? Theme.warning : Theme.secondary)
                     .fixedSize()
                 if let since = row.since {
-                    Text(Self.age(since, now: now))
+                    Text(TimeText.age(since: since, now: now))
                         .font(.system(size: 13))
                         .monospacedDigit()
                         .foregroundStyle(Theme.tertiary)
@@ -113,14 +109,6 @@ struct AgentRowView: View {
             Circle().fill(Theme.tertiary).frame(width: 5, height: 5)
         }
     }
-
-    static func age(_ date: Date, now: Date) -> String {
-        let mins = max(0, Int(now.timeIntervalSince(date) / 60))
-        if mins < 1 { return "now" }
-        if mins < 60 { return "\(mins)m" }
-        if mins < 60 * 24 { return "\(mins / 60)h" }
-        return "\(mins / 1440)d"
-    }
 }
 
 /// Host · session picker plus an instruction field. Return launches Claude Code there.
@@ -129,12 +117,6 @@ struct LaunchBar: View {
     private let draft = State(initialValue: "")
     @FocusState private var focused: Bool
 
-    private var target: (host: RexHost, session: RexSession)? {
-        let saved = rex.launchTarget
-        let all = rex.hosts.flatMap { h in (rex.sessions[h.id] ?? []).map { (host: h, session: $0) } }
-        return all.first { "\($0.host.id)|\($0.session.session_id)" == saved } ?? all.first
-    }
-
     var body: some View {
         HStack(spacing: 10) {
             Menu {
@@ -142,7 +124,7 @@ struct LaunchBar: View {
                     Section(host.name) {
                         ForEach(rex.sessions[host.id] ?? [], id: \.session_id) { session in
                             Button {
-                                rex.launchTarget = "\(host.id)|\(session.session_id)"
+                                rex.chooseLaunchTarget(host: host, session: session)
                             } label: {
                                 Text(session.label)
                             }
@@ -151,7 +133,7 @@ struct LaunchBar: View {
                 }
             } label: {
                 HStack(spacing: 5) {
-                    Text(target.map { "\($0.host.name) · \($0.session.label)" } ?? "No sessions")
+                    Text(rex.launchTarget.map { "\($0.host.name) · \($0.session.label)" } ?? "No sessions")
                         .lineLimit(1)
                     Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
                 }
@@ -170,9 +152,7 @@ struct LaunchBar: View {
                 .focused($focused)
                 .onSubmit(submit)
                 .onExitCommand(perform: release)
-                .onChange(of: focused) { _, isFocused in
-                    if isFocused { TextEntryActivation.begin() } else { TextEntryActivation.end() }
-                }
+                .activatesAppWhileFocused(focused)
 
             // Always in the layout (just hidden when empty) so typing doesn't change the row height.
             Button(action: submit) {
@@ -198,46 +178,15 @@ struct LaunchBar: View {
 
     private func submit() {
         let text = draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, let target else { return }
+        guard !text.isEmpty, let target = rex.launchTarget else { return }
         draft.wrappedValue = ""
         release()
-        Task { await rex.launch(instruction: text, host: target.host, session: target.session) }
+        Task { await rex.launch(instruction: text, at: target) }
     }
 
     /// Hand the keyboard back to whatever app you were using.
     private func release() {
         focused = false
         TextEntryActivation.end()
-    }
-}
-
-/// The panel normally never activates the app, so it can't steal focus. That also hides its
-/// text fields from dictation tools like Wispr Flow, which type into the focused field of the
-/// *frontmost* app (found via Accessibility). While a text field is being edited, make Periphery
-/// frontmost, then hand activation back to the app you came from.
-@MainActor
-enum TextEntryActivation {
-    private static var previousApp: NSRunningApplication?
-
-    static func begin() {
-        // Only for a real click into a field. SwiftUI can focus a field on its own (e.g. when
-        // the panel first appears), and that must never pull activation away from your work.
-        guard let event = NSApp.currentEvent,
-              [.leftMouseDown, .leftMouseUp, .keyDown].contains(event.type) else { return }
-        let front = NSWorkspace.shared.frontmostApplication
-        if front?.processIdentifier != ProcessInfo.processInfo.processIdentifier {
-            previousApp = front
-        }
-        NSApp.activate()
-    }
-
-    static func end() {
-        guard NSApp.isActive else { return }
-        if let previousApp, !previousApp.isTerminated {
-            previousApp.activate()
-        } else {
-            NSApp.deactivate()
-        }
-        previousApp = nil
     }
 }

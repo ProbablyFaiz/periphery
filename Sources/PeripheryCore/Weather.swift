@@ -338,6 +338,11 @@ public enum WeatherCondition {
         default: "cloud"
         }
     }
+
+    /// Snow, snow grains and snow showers (for "Snow likely" rather than "Rain likely").
+    public static func isSnow(_ code: Int) -> Bool {
+        [71, 73, 75, 77, 85, 86].contains(code)
+    }
 }
 
 extension Array {

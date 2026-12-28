@@ -79,14 +79,11 @@ final class SystemStatsStore {
         }
         pathMonitor.start(queue: .global(qos: .utility))
 
-        loop = Task { [weak self] in
-            var tick = 0
-            while !Task.isCancelled {
-                self?.sampleNetwork()
-                if tick % 5 == 0 { self?.battery = Self.readBattery() }
-                tick += 1
-                try? await Task.sleep(for: .seconds(2))
-            }
+        var tick = 0
+        loop = poll(every: .seconds(2)) { [weak self] in
+            self?.sampleNetwork()
+            if tick % 5 == 0 { self?.battery = Self.readBattery() }  // every 10 s
+            tick += 1
         }
     }
 

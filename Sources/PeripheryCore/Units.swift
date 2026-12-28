@@ -22,6 +22,11 @@ public enum Units {
         return delta >= noiseFloor && delta >= 0.3 * max(shown, new)
     }
 
+    /// A temperature rounded to a whole degree, e.g. "72°". The unit comes from the forecast.
+    public static func degrees(_ temperature: Double) -> String {
+        "\(Int(temperature.rounded()))°"
+    }
+
     /// Per-second rate between two counter readings, tolerating counter resets.
     public static func rate(previous: UInt64, current: UInt64, seconds: Double) -> Double {
         guard seconds > 0, current >= previous else { return 0 }

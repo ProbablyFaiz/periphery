@@ -4,7 +4,7 @@ import Observation
 import PeripheryCore
 import os
 
-private let log = Logger(subsystem: "com.probablyfaiz.periphery", category: "rex")
+private let log = Logger.periphery("rex")
 
 struct RexConfig: Codable, Sendable {
     var enabled: Bool?
@@ -44,9 +44,10 @@ final class RexStore {
     private(set) var isAvailable = false
     private(set) var lastLaunchError: String?
     /// "<host id>|<session id>" chosen in the launch box; persisted.
-    var launchTarget: String? = UserDefaults.standard.string(forKey: "launch.target") {
-        didSet { UserDefaults.standard.set(launchTarget, forKey: "launch.target") }
+    private var launchTargetKey: String? = UserDefaults.standard.string(forKey: RexStore.launchTargetDefaultsKey) {
+        didSet { UserDefaults.standard.set(launchTargetKey, forKey: Self.launchTargetDefaultsKey) }
     }
+    private static let launchTargetDefaultsKey = "launch.target"
 
     @ObservationIgnored private let config: () -> RexConfig?
     @ObservationIgnored private var sweeps: [String: RexSweep] = [:]
@@ -67,10 +68,7 @@ final class RexStore {
         guard isAvailable else { return }
         loop = Task { [weak self] in
             await self?.discoverHosts()
-            while !Task.isCancelled {
-                await self?.refresh()
-                try? await Task.sleep(for: .seconds(5))
-            }
+            self?.loop = poll(every: .seconds(5)) { [weak self] in await self?.refresh() }
         }
     }
 
@@ -121,6 +119,25 @@ final class RexStore {
         idleCount = summary.idleCount
     }
 
+    // MARK: Launch target
+
+    struct LaunchTarget {
+        let host: RexHost
+        let session: RexSession
+        fileprivate var key: String { "\(host.id)|\(session.session_id)" }
+    }
+
+    /// Where the launch box will start an agent: the saved choice if it still exists, otherwise
+    /// the first session found.
+    var launchTarget: LaunchTarget? {
+        let all = hosts.flatMap { host in (sessions[host.id] ?? []).map { LaunchTarget(host: host, session: $0) } }
+        return all.first { $0.key == launchTargetKey } ?? all.first
+    }
+
+    func chooseLaunchTarget(host: RexHost, session: RexSession) {
+        launchTargetKey = LaunchTarget(host: host, session: session).key
+    }
+
     // MARK: Actions
 
     /// Switches the Rex app to the agent's session, focuses its pane, and brings Rex forward.
@@ -135,7 +152,8 @@ final class RexStore {
 
     /// Opens a new pane in `session` (in its working directory) running Claude Code with the
     /// instruction. Rex passes argv through intact, so the instruction needs no shell quoting.
-    func launch(instruction: String, host: RexHost, session: RexSession) async {
+    func launch(instruction: String, at target: LaunchTarget) async {
+        let (host, session) = (target.host, target.session)
         let command = (config()?.launchCommand ?? ["claude"]) + [instruction]
         var args = host.serverArgs + ["run", "-s", session.session_id, "--interactive", "--focus=false",
                                       "--label", "agent"]
@@ -195,20 +213,17 @@ final class RexStore {
     private static func locateRex(_ configured: String?) -> String? {
         let home = NSHomeDirectory()
         // Rex ships its CLI inside the app; the Application Support copy tracks server updates.
-        let candidates = [
+        return ProcessRunner.locate([
             configured,
             "\(home)/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex",
             "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex",
             "\(home)/.local/bin/rex", "/opt/homebrew/bin/rex", "/usr/local/bin/rex",
-        ]
-        return candidates.compactMap { $0 }.first { FileManager.default.isExecutableFile(atPath: $0) }
+        ])
     }
 
     /// The sweep script, written to Caches so `rex do` can read it.
     private static let scriptURL: URL? = {
-        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appending(path: "Periphery")
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let url = dir.appending(path: "agents.lua")
+        let url = AppPaths.caches.appending(path: "agents.lua")
         do {
             try sweepScript.write(to: url, atomically: true, encoding: .utf8)
             return url

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Result of `Resources/agents.lua` run on a Rex server via `rex do … --json`.
+/// Result of the sweep script (`RexStore.sweepScript`) run on a Rex server via `rex do … --json`.
 public struct RexSweep: Decodable, Sendable {
     public var agents: [RexAgentBlock]
     public var sessions: [RexSession]

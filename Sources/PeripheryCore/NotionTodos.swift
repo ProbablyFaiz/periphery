@@ -32,6 +32,15 @@ public struct TodoItem: Sendable, Equatable, Identifiable {
         self.text = text
         self.checked = checked
     }
+
+    private static let pendingPrefix = "pending-"
+
+    /// A locally added item that Notion hasn't assigned a block id to yet.
+    public static func pending(text: String) -> TodoItem {
+        TodoItem(id: pendingPrefix + UUID().uuidString, text: text, checked: false)
+    }
+
+    public var isPending: Bool { id.hasPrefix(Self.pendingPrefix) }
 }
 
 public enum NotionTodos {

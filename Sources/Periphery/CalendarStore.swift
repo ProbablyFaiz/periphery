@@ -22,20 +22,11 @@ final class CalendarStore {
     func start() {
         ConfigStore.ensureExists()
         reloadConfig()
-        loops.append(Task { [weak self] in
-            while !Task.isCancelled {
-                await self?.refresh()
-                let minutes = Double(max(1, self?.config.refreshMinutes ?? 5))
-                try? await Task.sleep(for: .seconds(minutes * 60))
-            }
+        loops.append(poll(every: { [weak self] in .seconds(60 * max(1, self?.config.refreshMinutes ?? 5)) }) { [weak self] in
+            await self?.refresh()
         })
         // Poll the config's mtime so edits (e.g. pasting a calendar URL) apply within seconds.
-        loops.append(Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2))
-                self?.reloadConfigIfChanged()
-            }
-        })
+        loops.append(poll(every: .seconds(2)) { [weak self] in self?.reloadConfigIfChanged() })
     }
 
     private func reloadConfigIfChanged() {
@@ -118,35 +109,19 @@ struct FeedResult: Sendable {
 enum FeedFetcher {
     static func load(_ source: CalendarSource, selfEmails: Set<String>, window: DateInterval) async -> FeedResult {
         guard let url = source.resolvedURL else { return FeedResult(events: [], problem: nil, fresh: false) }
-        let cacheFile = cacheURL(for: url)
-        var text: String?
+        let cacheFile = AppPaths.caches.appending(path: "\(cacheKey(for: url)).ics")
+        let text: String?
         var problem: String?
         var fresh = false
 
         do {
-            if url.isFileURL {
-                text = try String(contentsOf: url, encoding: .utf8)
-                return FeedResult(
-                    events: CalendarFeed.events(fromICS: text!, calendarName: source.name ?? "", selfEmails: selfEmails, window: window),
-                    problem: nil, fresh: true)
-            }
-            var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
-            request.setValue("Periphery/0.1", forHTTPHeaderField: "User-Agent")
-            let (data, response) = try await URLSession.shared.data(for: request)
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            guard status == 200 else { throw FetchError.http(status) }
-            guard let body = String(data: data, encoding: .utf8), body.contains("BEGIN:VCALENDAR") else {
-                throw FetchError.notCalendar
-            }
-            text = body
+            text = try await fetch(url)
             fresh = true
-            try? data.write(to: cacheFile, options: .atomic)
+            if !url.isFileURL { try? text?.write(to: cacheFile, atomically: true, encoding: .utf8) }
         } catch {
+            text = try? String(contentsOf: cacheFile, encoding: .utf8)
             problem = "\(source.displayName): \(error.localizedDescription)"
-            if let cached = try? String(contentsOf: cacheFile, encoding: .utf8) {
-                text = cached
-                problem! += " — showing cached data"
-            }
+                + (text == nil ? "" : " — showing cached data")
         }
 
         let events = text.map {
@@ -155,11 +130,23 @@ enum FeedFetcher {
         return FeedResult(events: events, problem: problem, fresh: fresh)
     }
 
-    private static func cacheURL(for url: URL) -> URL {
-        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appending(path: "Periphery")
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let digest = SHA256.hash(data: Data(url.absoluteString.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
-        return dir.appending(path: "\(digest).ics")
+    /// The feed's text. `file://` feeds (handy for development and `just demo`) are read directly.
+    private static func fetch(_ url: URL) async throws -> String {
+        if url.isFileURL { return try String(contentsOf: url, encoding: .utf8) }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        request.setValue("Periphery/0.1", forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else { throw FetchError.http(status) }
+        guard let body = String(data: data, encoding: .utf8), body.contains("BEGIN:VCALENDAR") else {
+            throw FetchError.notCalendar
+        }
+        return body
+    }
+
+    /// Feed URLs are secrets, so cache files are named by a hash of the URL.
+    private static func cacheKey(for url: URL) -> String {
+        SHA256.hash(data: Data(url.absoluteString.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
     }
 
     enum FetchError: LocalizedError {

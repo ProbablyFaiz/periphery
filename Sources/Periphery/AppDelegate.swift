@@ -26,7 +26,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         rex.start()
         notion.start()
 
-        panel = WidgetPanel(rootView: WidgetView(store: store, weather: weather, stats: stats, rex: rex, notion: notion, openConfig: { [weak self] in self?.openConfig() }))
+        panel = WidgetPanel(rootView: WidgetView(
+            store: store, weather: weather, stats: stats, rex: rex, notion: notion,
+            refresh: { [weak self] in self?.refreshAll() },
+            openConfig: { [weak self] in self?.openConfig() }))
         panel.delegate = self
         panel.apply(alwaysOnTop: defaults.bool(forKey: Keys.alwaysOnTop), locked: defaults.bool(forKey: Keys.locked))
         PanelPlacement.restore(panel, preferredDisplay: store.config.display)
@@ -62,9 +65,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         }
     }
 
-    @objc private func systemDidWake() {
+    @objc private func systemDidWake() { refreshAll() }
+
+    /// Everything that fetches from the network or another process. System stats poll fast
+    /// enough not to need it.
+    private func refreshAll() {
         Task { await store.refresh() }
         Task { await weather.refresh() }
+        Task { await rex.refresh() }
+        Task { await notion.refresh() }
     }
 
     // MARK: Main menu
@@ -153,11 +162,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         if hide { panel.orderOut(nil) } else { panel.orderFrontRegardless() }
     }
 
-    @objc private func refreshNow() {
-        Task { await store.refresh() }
-        Task { await rex.refresh() }
-        Task { await weather.refresh() }
+    /// Clicking the app in the Dock or Finder while it's already running brings a hidden widget back.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if defaults.bool(forKey: Keys.hidden) { toggleHidden() } else { panel.orderFrontRegardless() }
+        return false
     }
+
+    @objc private func refreshNow() { refreshAll() }
 
     @objc private func toggleAlwaysOnTop() {
         defaults.set(!defaults.bool(forKey: Keys.alwaysOnTop), forKey: Keys.alwaysOnTop)

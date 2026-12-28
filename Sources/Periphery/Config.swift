@@ -52,7 +52,7 @@ enum ConfigStore {
         FileManager.default.homeDirectoryForCurrentUser.appending(path: ".config/periphery", directoryHint: .isDirectory)
     }
 
-    /// `PERIPHERY_CONFIG` overrides the path (used by `make demo`).
+    /// `PERIPHERY_CONFIG` overrides the path (used by `just demo`).
     static var url: URL {
         if let override = ProcessInfo.processInfo.environment["PERIPHERY_CONFIG"], !override.isEmpty {
             return URL(fileURLWithPath: (override as NSString).expandingTildeInPath)
